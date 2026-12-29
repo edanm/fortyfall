@@ -6,14 +6,15 @@ A 40-line falling-block sprint made for iPhone, in a single HTML file.
 
 ## Controls
 
-**Aim & drop** (default): one choice of shape, one touch per piece.
+**Aim & drop** (default): one touch places a piece. The pad's columns sit directly under
+the board's, and the pad is split into rows, one per orientation.
 
-1. Tap the orientation you want in the row above the pad.
-2. Touch the pad under the column where it should go, slide to adjust, lift to drop.
-
-Slide up off the pad to cancel. Pull down to sink the piece to the floor, then slide or
-tap a shape to tuck or spin it, and lift to lock. A second thumb touching down drops the
-first piece, so you can alternate thumbs. Pieces don't fall on their own in this mode.
+- Touch the row for the shape you want, under the column you want. Slide sideways to
+  adjust and lift to drop. Slide up off the pad to cancel.
+- For tucks and spins, slide down into the bottom strip and lift. The piece lands without
+  locking and you get turn, move, fall and lock buttons.
+- A second thumb touching down drops the first piece, so you can alternate thumbs.
+  Pieces don't fall on their own in this mode.
 
 **Drag & flick**: drag to move, tap to rotate, flick down to drop, flick up to hold.
 Pieces fall and lock as usual.

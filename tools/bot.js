@@ -1,5 +1,5 @@
 // End-to-end check: paste into the browser console on the game page. A simple bot
-// plays a whole run through the real touch controls (orientation buttons and pad).
+// plays a whole run through the real touch pad.
 (async () => {
   const sleep = ms => new Promise(r => setTimeout(r, ms));
   const pad = document.getElementById('pad'), W = 10;
@@ -28,8 +28,8 @@
         if (!best || s > best.s) best = { s, look, col, i };
       }
     });
-    const r = pad.getBoundingClientRect(), x = r.left + (best.col + game.width(best.look) / 2) * r.width / W, y = r.top + 30;
-    fire(document.querySelectorAll('.rot')[best.i], 'pointerdown', 0, 0, 2);
+    const r = pad.getBoundingClientRect(), bh = (padH - STRIP) / Engine.LOOKS[game.piece.type].length;
+    const x = r.left + boardX + (best.col + game.width(best.look) / 2) * cell, y = r.top + (best.i + .5) * bh;
     const before = game.pieces;
     fire(pad, 'pointerdown', x, y); fire(pad, 'pointerup', x, y);
     if (game.pieces !== before + 1) return 'piece did not lock';

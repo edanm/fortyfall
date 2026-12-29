@@ -1,0 +1,766 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="theme-color" content="#141726">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Fortyfall">
+<meta name="mobile-web-app-capable" content="yes">
+<title>Fortyfall</title>
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect width='32' height='32' rx='7' fill='%23141726'/><path d='M7 6h8v12h10v8H7z' fill='%23ff7a68'/></svg>">
+<style>
+  :root { --bg: #141726; --panel: #1f2338; --line: #30354f; --ink: #eef0fa; --dim: #9298b8; --accent: #ffd166; }
+  * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+  html, body { height: 100%; overflow: hidden; overscroll-behavior: none; background: var(--bg); color: var(--ink);
+    font: 500 15px/1.4 ui-rounded, "SF Pro Rounded", system-ui, sans-serif;
+    -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
+  button { font: inherit; color: inherit; border: 0; background: var(--panel); border-radius: 12px; cursor: pointer; touch-action: none; }
+  [hidden] { display: none !important; }
+  #app { position: fixed; inset: 0; display: flex; flex-direction: column; gap: 6px; max-width: 520px; margin: 0 auto;
+    padding: max(6px, env(safe-area-inset-top)) max(8px, env(safe-area-inset-right)) max(8px, env(safe-area-inset-bottom)) max(8px, env(safe-area-inset-left)); }
+  #stage { flex: 1; min-height: 0; display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); gap: 8px; touch-action: none; }
+  .side { display: flex; flex-direction: column; min-width: 0; min-height: 0; }
+  .side button { min-height: 44px; font-size: 14px; font-weight: 700; flex: none; }
+  #left { justify-content: space-between; text-align: right; }
+  #right { align-items: flex-start; justify-content: space-between; }
+  #right button { align-self: stretch; }
+  .stat small { display: block; color: var(--dim); font-size: 11px; letter-spacing: .08em; }
+  .stat b { font-variant-numeric: tabular-nums; font-size: 17px; }
+  .stat { margin-top: 10px; }
+  #remain { font-size: 40px; line-height: 1; color: var(--accent); }
+  #boardWrap { position: relative; align-self: stretch; display: flex; align-items: flex-start; }
+  #board { display: block; }
+  #next { display: block; }
+  #bar { display: flex; gap: 6px; height: 62px; flex: none; }
+  #bar button { flex: 1; min-width: 0; position: relative; }
+  #bar canvas { display: block; margin: 0 auto; pointer-events: none; }
+  #holdBtn { flex: 1.1 !important; background: transparent !important; box-shadow: inset 0 0 0 2px var(--line); margin-right: 6px; }
+  #holdBtn span { position: absolute; left: 0; right: 0; bottom: 2px; font-size: 10px; letter-spacing: .1em; color: var(--dim); pointer-events: none; }
+  #holdBtn.used { opacity: .4; }
+  #bar .rot[aria-pressed=true] { background: #394066; box-shadow: inset 0 0 0 2px var(--accent); }
+  #bar .rot:disabled { visibility: hidden; }
+  #pad { display: block; flex: none; width: 100%; height: clamp(96px, 17dvh, 150px); border-radius: 16px; touch-action: none; }
+  .overlay { position: fixed; inset: 0; z-index: 5; background: rgb(14 16 28 / .98); overflow-y: auto; touch-action: pan-y;
+    padding: max(18px, env(safe-area-inset-top)) 18px max(24px, env(safe-area-inset-bottom)); }
+  .sheet { max-width: 420px; margin: 0 auto; display: flex; flex-direction: column; gap: 12px; }
+  .overlay button { touch-action: manipulation; }
+  h1 { font-size: 44px; line-height: 1; letter-spacing: -.02em; }
+  h1 em { font-style: normal; color: #ff7a68; }
+  h2 { font-size: 13px; color: var(--dim); letter-spacing: .1em; text-transform: uppercase; margin-top: 6px; }
+  .big { min-height: 58px; font-size: 20px; font-weight: 800; background: var(--accent); color: #221a04; flex: none; }
+  .plain { min-height: 46px; font-weight: 700; flex: none; }
+  .seg { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 4px; background: #0c0e18; border-radius: 14px; padding: 4px; }
+  .seg button { min-height: 40px; background: transparent; font-weight: 700; color: var(--dim); }
+  .seg button[aria-pressed=true] { background: #394066; color: var(--ink); }
+  ul { list-style: none; display: flex; flex-direction: column; gap: 8px; }
+  li { background: var(--panel); border-radius: 12px; padding: 10px 12px; }
+  li b { color: var(--accent); }
+  table { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; }
+  td { padding: 3px 0; border-bottom: 1px solid var(--line); }
+  td + td { text-align: right; }
+  #final { font-size: 58px; font-weight: 800; line-height: 1.05; font-variant-numeric: tabular-nums; }
+  #verdict { color: var(--accent); font-weight: 700; }
+  .note { color: var(--dim); font-size: 13px; }
+  #turn { z-index: 9; display: none; place-content: center; text-align: center; font-size: 20px; }
+  @media (orientation: landscape) and (max-height: 500px) and (pointer: coarse) { #turn { display: grid; } }
+</style>
+</head>
+<body>
+<div id="app">
+  <div id="stage">
+    <div class="side" id="left">
+      <div>
+        <div class="stat"><small>LEFT</small><b id="remain">40</b></div>
+        <div class="stat"><small>TIME</small><b id="time">0.00</b></div>
+        <div class="stat"><small>PPS</small><b id="pps">0.00</b></div>
+        <div class="stat"><small>BEST</small><b id="best">–</b></div>
+      </div>
+      <button id="menuBtn">Menu</button>
+    </div>
+    <div id="boardWrap"><canvas id="board"></canvas></div>
+    <div class="side" id="right">
+      <canvas id="next"></canvas>
+      <button id="restartBtn">Restart</button>
+    </div>
+  </div>
+  <div id="bar">
+    <button id="holdBtn" aria-label="Hold"><canvas></canvas><span>HOLD</span></button>
+    <button class="rot" aria-label="Orientation 1"><canvas></canvas></button>
+    <button class="rot" aria-label="Orientation 2"><canvas></canvas></button>
+    <button class="rot" aria-label="Orientation 3"><canvas></canvas></button>
+    <button class="rot" aria-label="Orientation 4"><canvas></canvas></button>
+  </div>
+  <canvas id="pad"></canvas>
+</div>
+
+<div class="overlay" id="turn">Turn your phone upright to play.</div>
+
+<div class="overlay" id="menu">
+  <div class="sheet">
+    <h1>Forty<em>fall</em></h1>
+    <p class="note">Clear 40 lines as fast as you can. Built for thumbs.</p>
+    <button class="big" id="playBtn">Play</button>
+    <h2>Controls</h2>
+    <div class="seg" id="schemeSeg">
+      <button data-v="aim">Aim &amp; drop</button>
+      <button data-v="drag">Drag &amp; flick</button>
+    </div>
+    <ul id="helpAim">
+      <li><b>1. Pick the shape.</b> Tap the orientation you want in the row above the pad. No rotating in circles.</li>
+      <li><b>2. Touch the column.</b> Put a thumb on the pad under where the piece should go. Slide to adjust, <b>lift to drop</b>.</li>
+      <li><b>Cancel:</b> slide up off the pad.</li>
+      <li><b>Tuck or spin:</b> pull down on the pad. The piece sinks to the floor; slide sideways or tap a shape, then lift to lock.</li>
+    </ul>
+    <ul id="helpDrag" hidden>
+      <li><b>Drag</b> sideways to move. <b>Tap</b> the right half to rotate clockwise, the left half for the other way.</li>
+      <li><b>Flick down</b> to drop. <b>Drag down</b> slowly to soft drop. <b>Flick up</b> to hold.</li>
+      <li>The orientation row also works here.</li>
+    </ul>
+    <div id="sensBox">
+      <h2>Drag speed</h2>
+      <div class="seg" id="sensSeg"><button data-v="34">Slow</button><button data-v="26">Medium</button><button data-v="19">Fast</button></div>
+    </div>
+    <h2>Sound</h2>
+    <div class="seg" id="soundSeg"><button data-v="on">On</button><button data-v="off">Off</button></div>
+    <p class="note">Tip: in Safari use Share → Add to Home Screen to play full screen.<br>Keyboard: ← → move · ↓ soft drop · Space drop · ↑/X, Z, A rotate · C hold · R restart</p>
+  </div>
+</div>
+
+<div class="overlay" id="done" hidden>
+  <div class="sheet">
+    <h2 id="doneTitle">40 lines</h2>
+    <div id="final">0.00</div>
+    <div id="verdict"></div>
+    <button class="big" id="againBtn">Again</button>
+    <table id="stats"></table>
+    <h2>Your fastest</h2>
+    <table id="tops"></table>
+    <button class="plain" id="doneMenuBtn">Menu</button>
+  </div>
+</div>
+
+<script id="engine">
+'use strict';
+// Pure game rules, with no DOM, so tools/test.js can run them in Node.
+const Engine = (() => {
+  const W = 10, H = 40, TOP = 20, GOAL = 40;   // rows 0..19 are above the visible field
+  const TYPES = ['I', 'O', 'T', 'S', 'Z', 'J', 'L'];
+  const BASE = {
+    I: [4, [[0,1],[1,1],[2,1],[3,1]]], O: [4, [[1,0],[2,0],[1,1],[2,1]]],
+    T: [3, [[1,0],[0,1],[1,1],[2,1]]], S: [3, [[1,0],[2,0],[0,1],[1,1]]],
+    Z: [3, [[0,0],[1,0],[1,1],[2,1]]], J: [3, [[0,0],[0,1],[1,1],[2,1]]], L: [3, [[2,0],[0,1],[1,1],[2,1]]],
+  };
+  const SHAPES = {};
+  for (const t of TYPES) {
+    const [n, cells] = BASE[t];
+    const states = [cells];
+    for (let r = 1; r < 4; r++) states.push(t === 'O' ? cells : states[r - 1].map(([x, y]) => [n - 1 - y, x]));
+    SHAPES[t] = states;
+  }
+  // Orientations that look different, listed by rotation state.
+  const LOOKS = { I: [0, 1], O: [0], T: [0, 1, 2, 3], S: [0, 1], Z: [0, 1], J: [0, 1, 2, 3], L: [0, 1, 2, 3] };
+
+  // SRS wall kicks, written with y pointing up as in the published tables.
+  const K = s => s.split(' ').map(p => p.split(',').map(Number));
+  const JLSTZ = {
+    '01': K('0,0 -1,0 -1,1 0,-2 -1,-2'), '10': K('0,0 1,0 1,-1 0,2 1,2'),
+    '12': K('0,0 1,0 1,-1 0,2 1,2'),     '21': K('0,0 -1,0 -1,1 0,-2 -1,-2'),
+    '23': K('0,0 1,0 1,1 0,-2 1,-2'),    '32': K('0,0 -1,0 -1,-1 0,2 -1,2'),
+    '30': K('0,0 -1,0 -1,-1 0,2 -1,2'),  '03': K('0,0 1,0 1,1 0,-2 1,-2'),
+  };
+  const IK = {
+    '01': K('0,0 -2,0 1,0 -2,-1 1,2'),   '10': K('0,0 2,0 -1,0 2,1 -1,-2'),
+    '12': K('0,0 -1,0 2,0 -1,2 2,-1'),   '21': K('0,0 1,0 -2,0 1,-2 -2,1'),
+    '23': K('0,0 2,0 -1,0 2,1 -1,-2'),   '32': K('0,0 -2,0 1,0 -2,-1 1,2'),
+    '30': K('0,0 1,0 -2,0 1,-2 -2,1'),   '03': K('0,0 -1,0 2,0 -1,2 2,-1'),
+  };
+  const HALF = K('0,0 0,1 1,0 -1,0');
+
+  function rng(seed) {
+    return () => {
+      seed = seed + 0x6D2B79F5 | 0;
+      let t = Math.imul(seed ^ seed >>> 15, 1 | seed);
+      t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t;
+      return ((t ^ t >>> 14) >>> 0) / 4294967296;
+    };
+  }
+
+  const cellsOf = p => SHAPES[p.type][p.rot].map(([x, y]) => [x + p.x, y + p.y]);
+
+  class Game {
+    constructor(seed = Date.now()) {
+      this.random = rng(seed);
+      this.grid = Array.from({ length: H }, () => Array(W).fill(''));
+      this.queue = []; this.held = null; this.holdUsed = false;
+      this.lines = 0; this.pieces = 0; this.over = false; this.won = false;
+      this.spawn(this.take());
+    }
+    take() {
+      while (this.queue.length < 8) {
+        const bag = TYPES.slice();
+        for (let i = 6; i > 0; i--) { const j = Math.floor(this.random() * (i + 1)); [bag[i], bag[j]] = [bag[j], bag[i]]; }
+        this.queue.push(...bag);
+      }
+      return this.queue.shift();
+    }
+    fresh(type) { return { type, rot: 0, x: 3, y: TOP - 2 }; }
+    spawn(type) {
+      this.piece = this.fresh(type);
+      if (!this.fits(this.piece)) this.over = true;
+    }
+    fits(p) { return cellsOf(p).every(([x, y]) => x >= 0 && x < W && y >= 0 && y < H && !this.grid[y][x]); }
+    shift(dx, dy, p = this.piece) {
+      const q = { ...p, x: p.x + dx, y: p.y + dy };
+      if (!this.fits(q)) return false;
+      p.x = q.x; p.y = q.y; return true;
+    }
+    rotate(turn, p = this.piece) {       // turn: 1 clockwise, 3 counter-clockwise, 2 half turn
+      if (p.type === 'O') return true;
+      const to = (p.rot + turn) % 4;
+      const kicks = turn === 2 ? HALF : (p.type === 'I' ? IK : JLSTZ)['' + p.rot + to];
+      for (const [dx, dy] of kicks) {
+        const q = { ...p, rot: to, x: p.x + dx, y: p.y - dy };
+        if (this.fits(q)) { Object.assign(p, q); return true; }
+      }
+      return false;
+    }
+    // Turn a piece until it has the shape of rotation state `look`.
+    turnTo(look, p = this.piece) {
+      const same = p.type === 'I' || p.type === 'S' || p.type === 'Z' ? [look, (look + 2) % 4] : [look];
+      if (p.type === 'O' || same.includes(p.rot)) return true;
+      return same.some(to => this.rotate((to - p.rot + 4) % 4, p));
+    }
+    lowest(p = this.piece) { const q = { ...p }; while (this.shift(0, 1, q)); return q; }
+    // Where a piece ends up if you want shape `look` with its left edge in column `col`,
+    // moving there from the spawn point the way a player would. It stops short if blocked.
+    aim(look, col) {
+      const p = this.fresh(this.piece.type);
+      this.turnTo(look, p);
+      const left = () => Math.min(...cellsOf(p).map(c => c[0]));
+      while (left() !== col && this.shift(Math.sign(col - left()), 0, p));
+      return p;
+    }
+    width(look) {
+      const xs = SHAPES[this.piece.type][look].map(c => c[0]);
+      return Math.max(...xs) - Math.min(...xs) + 1;
+    }
+    drop() {
+      if (this.over || this.won) return 0;
+      this.piece = this.lowest();
+      return this.lock();
+    }
+    lock() {
+      const cells = cellsOf(this.piece);
+      for (const [x, y] of cells) this.grid[y][x] = this.piece.type;
+      this.pieces++;
+      const before = this.grid.length;
+      this.grid = this.grid.filter(row => !row.every(Boolean));
+      const n = before - this.grid.length;
+      for (let i = 0; i < n; i++) this.grid.unshift(Array(W).fill(''));
+      this.lines += n;
+      this.holdUsed = false;
+      if (this.lines >= GOAL) this.won = true;
+      else if (cells.every(c => c[1] < TOP)) this.over = true;
+      else this.spawn(this.take());
+      return n;
+    }
+    hold() {
+      if (this.holdUsed || this.over || this.won) return false;
+      const type = this.piece.type, next = this.held || this.take();
+      this.held = type; this.holdUsed = true;
+      this.spawn(next);
+      return true;
+    }
+  }
+  return { Game, SHAPES, LOOKS, TYPES, W, H, TOP, GOAL, cellsOf };
+})();
+if (typeof module !== 'undefined') module.exports = Engine;
+</script>
+
+<script>
+'use strict';
+const { Game, SHAPES, LOOKS, W, TOP, GOAL, cellsOf } = Engine;
+const $ = id => document.getElementById(id);
+const COLORS = { I: '#ff7a68', O: '#a78bfa', T: '#a8d65c', S: '#f4c14e', Z: '#5cc8f2', J: '#f27eb5', L: '#3fd0ac' };
+const VIS = 22;                  // 20 rows of field plus 2 rows where pieces appear
+const GRAVITY = 1000, LOCK_DELAY = 500, MAX_RESETS = 15;   // drag and keyboard play only
+
+const store = {
+  get(k, d) { try { return JSON.parse(localStorage.getItem('fortyfall.' + k)) ?? d; } catch { return d; } },
+  set(k, v) { try { localStorage.setItem('fortyfall.' + k, JSON.stringify(v)); } catch { /* private mode */ } },
+};
+const opts = Object.assign({ scheme: 'aim', sens: '26', sound: 'on' }, store.get('opts', {}));
+
+let game = new Game(), state = 'menu';   // menu | ready | play | paused | done
+let startAt = 0, pausedAt = 0, readyAt = 0, splits = [];
+let gravityClock = 0, lockClock = 0, resets = 0, lowestY = 0, lastFrame = 0;
+let aimTouch = null, dragTouch = null, flash = 0;
+
+// ---------------------------------------------------------------- sound
+let ac = null;
+function unlockAudio() {
+  if (opts.sound !== 'on') return;
+  // Without this iOS treats page audio like a ringtone and Silent Mode mutes it.
+  try { if (navigator.audioSession) navigator.audioSession.type = 'playback'; } catch { /* older iOS */ }
+  try {
+    ac = ac || new (window.AudioContext || window.webkitAudioContext)();
+    if (ac.state !== 'running') ac.resume();
+  } catch { ac = null; }
+}
+function beep(freq, dur = .05, vol = .12, type = 'triangle', delay = 0) {
+  if (!ac || opts.sound !== 'on') return;
+  const t = ac.currentTime + delay, o = ac.createOscillator(), g = ac.createGain();
+  o.type = type; o.frequency.setValueAtTime(freq, t);
+  g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(.001, t + dur);
+  o.connect(g).connect(ac.destination); o.start(t); o.stop(t + dur);
+}
+const clearSound = n => { for (let i = 0; i < n; i++) beep(440 * 2 ** (i * 4 / 12), .12, .16, 'square', i * .045); };
+
+// ---------------------------------------------------------------- layout and drawing
+const boardCv = $('board'), nextCv = $('next'), padCv = $('pad');
+const holdCv = $('holdBtn').firstElementChild;
+const rotBtns = [...document.querySelectorAll('.rot')];
+let cell = 20, padW = 300, padH = 120;
+
+function size(cv, w, h) {
+  const d = window.devicePixelRatio || 1;
+  cv.width = Math.round(w * d); cv.height = Math.round(h * d);
+  cv.style.width = w + 'px'; cv.style.height = h + 'px';
+  cv.getContext('2d').setTransform(d, 0, 0, d, 0, 0);
+}
+function layout() {
+  const stage = $('stage').getBoundingClientRect();
+  cell = Math.max(8, Math.floor(Math.min(stage.height / VIS, (stage.width - 16 - 2 * 56) / W)));
+  size(boardCv, cell * W, cell * VIS);
+  size(nextCv, 56, Math.min(230, Math.max(80, stage.height - 56)));
+  padCv.style.width = '100%'; padCv.style.height = '';
+  const r = padCv.getBoundingClientRect();
+  padW = r.width; padH = r.height; size(padCv, padW, padH);
+  drawAll();
+}
+function block(c, x, y, s, color, alpha = 1) {
+  c.globalAlpha = alpha; c.fillStyle = color;
+  c.beginPath(); c.roundRect(x + .75, y + .75, s - 1.5, s - 1.5, s * .22); c.fill();
+  c.fillStyle = 'rgba(255,255,255,.28)'; c.fillRect(x + s * .22, y + s * .14, s * .56, s * .1);
+  c.globalAlpha = 1;
+}
+// Draw a shape centred on (cx, cy).
+function mini(c, type, rot, cx, cy, s) {
+  const cells = SHAPES[type][rot];
+  const xs = cells.map(p => p[0]), ys = cells.map(p => p[1]);
+  const ox = cx - (Math.min(...xs) + Math.max(...xs) + 1) * s / 2, oy = cy - (Math.min(...ys) + Math.max(...ys) + 1) * s / 2;
+  for (const [x, y] of cells) block(c, ox + x * s, oy + y * s, s, COLORS[type]);
+}
+function ghostOf() {
+  if (aimTouch && !aimTouch.cancel) return aimTouch.tuck ? null : game.lowest(game.aim(aimTouch.look, aimTouch.col));
+  return opts.scheme === 'drag' ? game.lowest() : null;
+}
+function drawBoard() {
+  const c = boardCv.getContext('2d'), w = cell * W, h = cell * VIS, y0 = TOP - 2;
+  c.clearRect(0, 0, w, h);
+  c.fillStyle = '#0c0e18'; c.beginPath(); c.roundRect(0, cell * 2, w, cell * 20, 6); c.fill();
+  c.fillStyle = 'rgba(255,255,255,.045)';
+  for (let x = 1; x < W; x++) c.fillRect(x * cell, cell * 2, 1, cell * 20);
+  for (let y = 3; y < VIS; y++) c.fillRect(0, y * cell, w, 1);
+  if (state === 'ready') {
+    c.fillStyle = '#ffd166'; c.textAlign = 'center'; c.font = '800 34px ui-rounded, system-ui';
+    c.fillText('Ready', w / 2, h * .42);
+    return;
+  }
+  // the finish line: everything under it disappears by the end
+  const left = GOAL - game.lines;
+  if (left > 0 && left <= 20) { c.fillStyle = '#ffd166'; c.fillRect(0, (VIS - left) * cell - 1, w, 2); }
+  for (let y = y0; y < y0 + VIS; y++) for (let x = 0; x < W; x++)
+    if (game.grid[y][x]) block(c, x * cell, (y - y0) * cell, cell, COLORS[game.grid[y][x]]);
+  if (game.over || game.won) return;
+  const ghost = ghostOf(), color = COLORS[game.piece.type];
+  if (ghost) {
+    const aiming = !!aimTouch;
+    if (aiming) {
+      c.fillStyle = 'rgba(255,255,255,.07)';
+      for (const x of new Set(cellsOf(ghost).map(p => p[0]))) c.fillRect(x * cell, cell * 2, cell, cell * 20);
+    }
+    for (const [x, y] of cellsOf(ghost)) {
+      block(c, x * cell, (y - y0) * cell, cell, color, aiming ? .55 : .22);
+      if (aiming) { c.strokeStyle = '#fff'; c.lineWidth = 1.5; c.strokeRect(x * cell + 1.5, (y - y0) * cell + 1.5, cell - 3, cell - 3); }
+    }
+  }
+  for (const [x, y] of cellsOf(game.piece)) block(c, x * cell, (y - y0) * cell, cell, color);
+  if (flash > 0) { c.fillStyle = `rgba(255,255,255,${flash * .22})`; c.fillRect(0, cell * 2, w, cell * 20); }
+}
+function drawSides() {
+  const c = nextCv.getContext('2d'), h = parseFloat(nextCv.style.height);
+  c.clearRect(0, 0, 56, h);
+  if (state !== 'ready') {
+    const count = Math.max(1, Math.min(5, Math.floor(h / 44)));
+    for (let i = 0; i < count; i++) mini(c, game.queue[i], 0, 28, 24 + i * 44, i ? 11 : 13);
+  }
+  size(holdCv, 48, 40);
+  if (game.held) mini(holdCv.getContext('2d'), game.held, 0, 24, 19, 11);
+  $('holdBtn').classList.toggle('used', game.holdUsed);
+  const looks = LOOKS[game.piece.type];
+  const current = aimTouch && !aimTouch.tuck ? aimTouch.look : game.piece.rot % looks.length;
+  rotBtns.forEach((b, i) => {
+    b.disabled = i >= looks.length;
+    b.setAttribute('aria-pressed', looks[i] === (looks.length < 4 ? looks[current % looks.length] : current));
+    const cv = b.firstElementChild;
+    size(cv, 52, 52);
+    if (!b.disabled && state !== 'ready') mini(cv.getContext('2d'), game.piece.type, looks[i], 26, 26, 12);
+  });
+}
+function drawPad() {
+  const c = padCv.getContext('2d'), cw = padW / W;
+  c.clearRect(0, 0, padW, padH);
+  c.fillStyle = '#1f2338'; c.fillRect(0, 0, padW, padH);
+  c.textAlign = 'center';
+  if (opts.scheme === 'aim') {
+    for (let x = 0; x < W; x++) { c.fillStyle = x % 2 ? 'rgba(255,255,255,.035)' : 'transparent'; c.fillRect(x * cw, 0, cw, padH); }
+    const g = ghostOf() || (aimTouch && !aimTouch.cancel && game.piece);
+    if (g) {
+      c.fillStyle = COLORS[g.type]; c.globalAlpha = .4;
+      for (const x of new Set(cellsOf(g).map(p => p[0]))) c.fillRect(x * cw, 0, cw, padH);
+      c.globalAlpha = 1;
+    }
+    c.fillStyle = '#9298b8'; c.font = '600 13px ui-rounded, system-ui';
+    const msg = !aimTouch ? 'touch a column · lift to drop' : aimTouch.cancel ? 'cancelled' : aimTouch.tuck ? 'slide to tuck · lift to lock' : 'lift to drop';
+    c.fillText(msg, padW / 2, padH - 10);
+  } else {
+    c.fillStyle = 'rgba(255,255,255,.07)'; c.fillRect(padW / 2, 14, 1, padH - 28);
+    c.fillStyle = '#9298b8'; c.font = '600 13px ui-rounded, system-ui';
+    c.fillText('⟲ tap', padW / 4, padH / 2 + 4); c.fillText('tap ⟳', padW * 3 / 4, padH / 2 + 4);
+    c.fillText('drag to move · flick down to drop', padW / 2, padH - 10);
+  }
+}
+function drawAll() { drawBoard(); drawSides(); drawPad(); }
+
+const fmt = ms => {
+  const s = ms / 1000;
+  return s < 60 ? s.toFixed(2) : Math.floor(s / 60) + ':' + (s % 60).toFixed(2).padStart(5, '0');
+};
+const elapsed = now => state === 'play' ? now - startAt : state === 'paused' ? pausedAt - startAt : 0;
+function drawStats(now) {
+  const t = elapsed(now);
+  $('remain').textContent = Math.max(0, GOAL - game.lines);
+  $('time').textContent = fmt(t);
+  $('pps').textContent = t > 500 ? (game.pieces / (t / 1000)).toFixed(2) : '0.00';
+  const times = store.get('times', []);
+  $('best').textContent = times.length ? fmt(times[0].ms) : '–';
+}
+
+// ---------------------------------------------------------------- run control
+function start() {
+  unlockAudio();
+  game = new Game(); splits = []; aimTouch = dragTouch = null;
+  $('menu').hidden = $('done').hidden = true;
+  state = 'ready'; readyAt = performance.now() + 1000;
+  resetFall(); drawAll(); drawStats(0);
+  beep(392, .09);
+}
+function openMenu() {
+  if (state === 'play') pausedAt = performance.now();
+  if (state === 'play') state = 'paused';
+  else if (state === 'ready') state = 'menu';
+  aimTouch = dragTouch = null;
+  $('playBtn').textContent = state === 'paused' ? 'Resume' : 'Play';
+  $('done').hidden = true; $('menu').hidden = false;
+  if (state === 'done') state = 'menu';
+}
+function play() {
+  unlockAudio();
+  if (state !== 'paused') return start();
+  startAt += performance.now() - pausedAt;
+  state = 'play'; $('menu').hidden = true; drawAll();
+}
+function finish(now) {
+  const ms = now - startAt, won = game.won;
+  state = 'done'; aimTouch = dragTouch = null;
+  const times = store.get('times', []);
+  let verdict = `${game.lines} of ${GOAL} lines`;
+  if (won) {
+    const best = times[0]?.ms;
+    times.push({ ms: Math.round(ms), at: Date.now() });
+    times.sort((a, b) => a.ms - b.ms);
+    store.set('times', times.slice(0, 10));
+    verdict = best === undefined ? 'First finish!' : ms < best ? `New best, ${fmt(best - ms)}s faster` : `+${fmt(ms - best)} off your best`;
+    [523, 659, 784, 1047].forEach((f, i) => beep(f, .22, .15, 'square', i * .09));
+  } else beep(110, .4, .2, 'sawtooth');
+  $('doneTitle').textContent = won ? '40 lines' : 'Topped out';
+  $('final').textContent = fmt(ms);
+  $('verdict').textContent = verdict;
+  const rows = [['Pieces', game.pieces], ['Pieces per second', (game.pieces / (ms / 1000)).toFixed(2)],
+    ...splits.map((t, i) => [`${(i + 1) * 10} lines`, fmt(t)])];
+  const table = list => list.map(([a, b]) => `<tr><td>${a}</td><td>${b}</td></tr>`).join('');
+  $('stats').innerHTML = table(rows);
+  const tops = store.get('times', []).slice(0, 5);
+  $('tops').innerHTML = tops.length ? table(tops.map((t, i) => [`${i + 1}. ${new Date(t.at).toLocaleDateString()}`, fmt(t.ms)])) : '<tr><td>No finished runs yet</td></tr>';
+  drawAll(); drawStats(now);
+  $('done').hidden = false;
+  // ignore the taps still arriving from the last piece
+  $('againBtn').disabled = true; setTimeout(() => $('againBtn').disabled = false, 500);
+}
+
+function resetFall() { gravityClock = lockClock = resets = 0; lowestY = 0; }
+function touched() { if (resets < MAX_RESETS) { lockClock = 0; resets++; } }
+function afterLock(cleared) {
+  resetFall();
+  if (cleared) {
+    flash = 1; clearSound(cleared);
+    while (splits.length < 3 && game.lines >= (splits.length + 1) * 10) splits.push(performance.now() - startAt);
+  } else beep(150, .045, .2, 'sine');
+  if (aimTouch) aimTouch.spent = true;
+  if (game.won || game.over) return finish(performance.now());
+  drawAll();
+}
+
+// ---------------------------------------------------------------- actions shared by all inputs
+const active = () => state === 'play' && !game.over && !game.won;
+function move(dx) {
+  if (!active() || !game.shift(dx, 0)) return false;
+  touched(); beep(300, .02, .05); drawAll(); return true;
+}
+function rotate(turn) {
+  if (!active() || !game.rotate(turn)) return;
+  touched(); beep(520, .03, .07); drawAll();
+}
+function hardDrop() { if (active()) afterLock(game.drop()); }
+function hold() {
+  if (!active() || !game.hold()) return;
+  resetFall(); beep(240, .06, .12);
+  if (aimTouch) aimTouch.spent = true;
+  if (game.over) return finish(performance.now());
+  drawAll();
+}
+function pickLook(look) {
+  if (!active()) return;
+  const t = aimTouch && !aimTouch.spent ? aimTouch : null;
+  if (t && !t.tuck) { t.look = look; game.turnTo(look); setColumn(t, t.x, true); }
+  else {
+    game.turnTo(look); touched();
+    if (t && t.tuck) game.piece = game.lowest();
+  }
+  beep(520, .03, .07); drawAll();
+}
+
+// ---------------------------------------------------------------- aim & drop
+// The pad's full width maps to the ten columns; the piece centres under the thumb.
+function setColumn(t, x, force) {
+  const width = game.width(t.look), want = x / padW * W - width / 2;
+  // a little stickiness so a resting thumb does not flicker between columns
+  if (force || Math.abs(want - t.col) > .65) {
+    const col = Math.max(0, Math.min(W - width, Math.round(want)));
+    if (col !== t.col && !force) beep(340, .015, .04);
+    t.col = col;
+  }
+  t.x = x;
+}
+function aimStart(e) {
+  const r = padCv.getBoundingClientRect();
+  const looks = LOOKS[game.piece.type];
+  const look = looks.length < 4 ? looks[game.piece.rot % looks.length] : game.piece.rot;
+  aimTouch = { id: e.pointerId, x0: e.clientX - r.left, y0: e.clientY, x: 0, col: 0, look, tuck: false, cancel: false, spent: false, anchor: 0 };
+  setColumn(aimTouch, aimTouch.x0, true);
+  drawAll();
+}
+function aimMove(e) {
+  const t = aimTouch;
+  if (t.spent) return;
+  const r = padCv.getBoundingClientRect(), x = e.clientX - r.left, dy = e.clientY - t.y0;
+  const cancel = e.clientY < r.top - 24;
+  if (cancel !== t.cancel) {
+    t.cancel = cancel;
+    if (cancel && t.tuck) { game.piece = game.fresh(game.piece.type); game.turnTo(t.look); t.tuck = false; }
+    drawAll();
+  }
+  if (cancel) return;
+  if (!t.tuck && dy > 34 && dy > Math.abs(x - t.x0)) {
+    game.piece = game.lowest(game.aim(t.look, t.col));
+    t.tuck = true; t.anchor = x; beep(200, .05, .1); drawAll();
+    return;
+  }
+  if (t.tuck) {
+    const step = padW / W * .8;
+    while (Math.abs(x - t.anchor) >= step) {
+      const dir = Math.sign(x - t.anchor);
+      t.anchor += dir * step;
+      if (game.shift(dir, 0)) { game.piece = game.lowest(); beep(300, .02, .05); }
+    }
+    drawAll();
+  } else {
+    const col = t.col;
+    setColumn(t, x);
+    if (t.col !== col) drawAll();
+  }
+}
+function aimEnd(cancelled) {
+  const t = aimTouch;
+  aimTouch = null;
+  if (!t.spent && !t.cancel && !cancelled && active()) {
+    if (!t.tuck) game.piece = game.aim(t.look, t.col);
+    return hardDrop();
+  }
+  drawAll();
+}
+
+// ---------------------------------------------------------------- drag & flick
+function dragStart(e) {
+  const now = performance.now();
+  dragTouch = { id: e.pointerId, x0: e.clientX, y0: e.clientY, ax: e.clientX, ay: e.clientY, t0: now, moved: false, trail: [[now, e.clientY]] };
+}
+function dragMove(e) {
+  const t = dragTouch, sens = +opts.sens, now = performance.now();
+  t.trail.push([now, e.clientY]);
+  while (t.trail.length > 2 && now - t.trail[0][0] > 90) t.trail.shift();
+  if (Math.hypot(e.clientX - t.x0, e.clientY - t.y0) > 10) t.moved = true;
+  if (t.spent) return;
+  const dx = e.clientX - t.ax, dy = e.clientY - t.ay;
+  if (Math.abs(dx) >= sens && Math.abs(dx) > Math.abs(dy) * .7) {
+    const n = Math.trunc(dx / sens);
+    for (let i = 0; i < Math.abs(n); i++) move(Math.sign(n));
+    t.ax += n * sens; t.ay = e.clientY;
+  } else if (dy >= sens && velocity(t) < .7) {          // slow pull: soft drop
+    const n = Math.trunc(dy / sens);
+    for (let i = 0; i < n && active() && game.shift(0, 1); i++);
+    t.ay += n * sens; t.ax = e.clientX; drawAll();
+  }
+}
+const velocity = t => {
+  const a = t.trail[0], b = t.trail[t.trail.length - 1];
+  return (b[1] - a[1]) / Math.max(16, b[0] - a[0]);    // px per ms, down is positive
+};
+function dragEnd(e, cancelled) {
+  const t = dragTouch;
+  dragTouch = null;
+  if (cancelled || t.spent) return;
+  const dx = e.clientX - t.x0, dy = e.clientY - t.y0, v = velocity(t), now = performance.now();
+  if (dy > 30 && dy > Math.abs(dx) && v > .55) hardDrop();
+  else if (dy < -30 && -dy > Math.abs(dx) && v < -.4) hold();
+  else if (!t.moved && now - t.t0 < 300) rotate(e.clientX < window.innerWidth / 2 ? 3 : 1);
+}
+
+// ---------------------------------------------------------------- input wiring
+for (const el of [padCv, boardCv]) {
+  el.addEventListener('pointerdown', e => {
+    e.preventDefault();
+    if (!active()) return;
+    if (opts.scheme === 'aim') {
+      if (el !== padCv) return;
+      // Thumbs overlap when playing fast: a new touch drops the piece still being aimed.
+      if (aimTouch) aimEnd(false);
+      if (!active()) return;
+      aimStart(e);
+    }
+    else {
+      if (dragTouch) return;
+      dragStart(e);
+    }
+    try { el.setPointerCapture(e.pointerId); } catch { /* synthetic events */ }
+  });
+  el.addEventListener('pointermove', e => {
+    if (aimTouch?.id === e.pointerId) aimMove(e);
+    else if (dragTouch?.id === e.pointerId) dragMove(e);
+  });
+  const end = cancelled => e => {
+    if (aimTouch?.id === e.pointerId) aimEnd(cancelled);
+    else if (dragTouch?.id === e.pointerId) dragEnd(e, cancelled);
+  };
+  el.addEventListener('pointerup', end(false));
+  el.addEventListener('pointercancel', end(true));
+}
+const press = (el, fn) => el.addEventListener('pointerdown', e => { e.preventDefault(); unlockAudio(); fn(); });
+rotBtns.forEach((b, i) => press(b, () => pickLook(LOOKS[game.piece.type][i])));
+press($('holdBtn'), hold);
+press($('restartBtn'), start);
+press($('menuBtn'), openMenu);
+$('playBtn').addEventListener('click', play);
+$('againBtn').addEventListener('click', start);
+$('doneMenuBtn').addEventListener('click', openMenu);
+// stop iOS from scrolling, zooming or showing the magnifier during play
+for (const type of ['touchstart', 'touchmove', 'touchend'])
+  $('app').addEventListener(type, e => e.preventDefault(), { passive: false });
+for (const type of ['gesturestart', 'dblclick', 'contextmenu']) document.addEventListener(type, e => e.preventDefault());
+
+function syncOpts() {
+  for (const [id, key] of [['schemeSeg', 'scheme'], ['sensSeg', 'sens'], ['soundSeg', 'sound']])
+    for (const b of $(id).children) b.setAttribute('aria-pressed', b.dataset.v === opts[key]);
+  $('helpAim').hidden = opts.scheme !== 'aim';
+  $('helpDrag').hidden = $('sensBox').hidden = opts.scheme !== 'drag';
+}
+for (const [id, key] of [['schemeSeg', 'scheme'], ['sensSeg', 'sens'], ['soundSeg', 'sound']])
+  $(id).addEventListener('click', e => {
+    const v = e.target.dataset.v;
+    if (!v) return;
+    // switching controls mid-run would mix two kinds of time, so it starts a new run
+    if (key === 'scheme' && v !== opts.scheme && state === 'paused') { state = 'menu'; $('playBtn').textContent = 'Play'; }
+    opts[key] = v; store.set('opts', opts); syncOpts(); unlockAudio(); drawAll();
+  });
+
+// keyboard, for desktop
+const DAS = 130, ARR = 12;
+const keys = { dir: 0, since: 0, last: 0, soft: false };
+addEventListener('keydown', e => {
+  const k = e.key.length === 1 ? e.key.toLowerCase() : e.key;
+  if ([' ', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(k)) e.preventDefault();
+  if (e.repeat) return;
+  if (k === 'r') return start();
+  if (k === 'Escape') return state === 'paused' ? play() : openMenu();
+  if (k === 'Enter' && state !== 'play' && state !== 'ready') return state === 'paused' ? play() : start();
+  if (k === 'ArrowLeft' || k === 'ArrowRight') { keys.dir = k === 'ArrowLeft' ? -1 : 1; keys.since = keys.last = performance.now(); move(keys.dir); }
+  else if (k === 'ArrowDown') keys.soft = true;
+  else if (k === ' ') hardDrop();
+  else if (k === 'ArrowUp' || k === 'x') rotate(1);
+  else if (k === 'z' || k === 'Control') rotate(3);
+  else if (k === 'a') rotate(2);
+  else if (k === 'c' || k === 'Shift') hold();
+});
+addEventListener('keyup', e => {
+  if ((e.key === 'ArrowLeft' && keys.dir === -1) || (e.key === 'ArrowRight' && keys.dir === 1)) keys.dir = 0;
+  if (e.key === 'ArrowDown') keys.soft = false;
+});
+
+// ---------------------------------------------------------------- loop
+function frame(now) {
+  requestAnimationFrame(frame);
+  const dt = Math.min(100, now - lastFrame); lastFrame = now;
+  if (state === 'ready' && performance.now() >= readyAt) {
+    state = 'play'; startAt = performance.now(); beep(784, .15); drawAll();
+  }
+  if (state !== 'play') return;
+  if (keys.dir && now - keys.since > DAS) while (now - keys.last > ARR) { keys.last += ARR; if (!move(keys.dir)) { keys.last = now; break; } }
+  if (keys.soft && game.shift(0, 1)) drawAll();
+  // In aim & drop the clock is the only pressure: pieces wait at the top until you place them.
+  if (opts.scheme === 'drag' && active()) {
+    if (game.piece.y > lowestY) { lowestY = game.piece.y; lockClock = resets = 0; }
+    if (game.fits({ ...game.piece, y: game.piece.y + 1 })) {
+      gravityClock += dt;
+      if (gravityClock >= GRAVITY) { gravityClock = 0; game.shift(0, 1); drawAll(); }
+    } else if (!dragTouch || resets >= MAX_RESETS) {
+      lockClock += dt;
+      if (lockClock >= LOCK_DELAY) { if (dragTouch) dragTouch.spent = true; hardDrop(); }
+    }
+  }
+  if (flash > 0) { flash = Math.max(0, flash - dt / 120); drawBoard(); }
+  if (state === 'play') drawStats(performance.now());
+}
+
+document.addEventListener('visibilitychange', () => { if (document.hidden && (state === 'play' || state === 'ready')) openMenu(); });
+new ResizeObserver(layout).observe($('stage'));
+addEventListener('resize', layout);
+
+// home screen icon, drawn here so the game stays a single file
+(() => {
+  const cv = document.createElement('canvas'); cv.width = cv.height = 180;
+  const c = cv.getContext('2d');
+  if (!c.roundRect) return;
+  c.fillStyle = '#141726'; c.fillRect(0, 0, 180, 180);
+  for (const [x, y] of [[0,0],[0,1],[0,2],[1,2]]) block(c, 44 + x * 46, 22 + y * 46, 46, COLORS.I);
+  const link = document.createElement('link'); link.rel = 'apple-touch-icon'; link.href = cv.toDataURL('image/png');
+  document.head.append(link);
+})();
+
+syncOpts(); layout(); drawStats(0);
+requestAnimationFrame(frame);
+</script>
+</body>
+</html>

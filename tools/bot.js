@@ -1,5 +1,5 @@
 // End-to-end check: paste into the browser console on the game page. A simple bot
-// plays a whole run through the real touch pad.
+// plays a whole run through the real turn buttons and pad.
 (async () => {
   const sleep = ms => new Promise(r => setTimeout(r, ms));
   const pad = document.getElementById('pad'), W = 10;
@@ -22,14 +22,16 @@
   await sleep(1300);
   while (state === 'play') {
     let best = null;
-    Engine.LOOKS[game.piece.type].forEach((look, i) => {
+    Engine.LOOKS[game.piece.type].forEach(look => {
       for (let col = 0; col <= W - game.width(look); col++) {
         const s = score(game, look, col);
-        if (!best || s > best.s) best = { s, look, col, i };
+        if (!best || s > best.s) best = { s, look, col };
       }
     });
-    const r = pad.getBoundingClientRect(), bh = (padH - STRIP) / Engine.LOOKS[game.piece.type].length;
-    const x = r.left + boardX + (best.col + game.width(best.look) / 2) * cell, y = r.top + (best.i + .5) * bh;
+    const press = id => document.getElementById(id).dispatchEvent(new PointerEvent('pointerdown', { pointerId: 2 }));
+    for (const id of [[], ['rotR'], ['rotR', 'rotR'], ['rotL']][best.look]) press(id);
+    const r = pad.getBoundingClientRect(), y = r.top + 40;
+    const x = r.left + boardX + (best.col + game.width(best.look) / 2) * cell;
     const before = game.pieces;
     fire(pad, 'pointerdown', x, y); fire(pad, 'pointerup', x, y);
     if (game.pieces !== before + 1) return 'piece did not lock';

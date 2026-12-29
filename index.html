@@ -33,16 +33,21 @@
   #boardWrap { display: flex; align-items: flex-end; }
   #board { display: block; }
   #next { display: block; }
-  #padWrap { position: relative; flex: none; height: clamp(196px, 28dvh, 240px); }
+  #padWrap { position: relative; flex: none; height: clamp(172px, 24dvh, 204px); }
   #pad { display: block; width: 100%; height: 100%; touch-action: none; }
-  #holdBtn { position: absolute; top: 6px; bottom: 46px; background: var(--panel); box-shadow: inset 0 0 0 2px var(--line); }
+  #holdBtn, .turn { position: absolute; background: var(--panel); }
+  #holdBtn { left: 0; top: 6px; height: 58px; background: transparent; box-shadow: inset 0 0 0 2px var(--line); }
   #holdBtn canvas { display: block; margin: 0 auto; pointer-events: none; }
-  #holdBtn span { display: block; font-size: 11px; font-weight: 800; letter-spacing: .1em; color: var(--dim); pointer-events: none; }
+  #holdBtn span { position: absolute; left: 0; right: 0; bottom: 3px; font-size: 10px; font-weight: 800; letter-spacing: .1em; color: var(--dim); pointer-events: none; }
   #holdBtn.used { opacity: .4; }
-  #steer { position: absolute; inset: 0; display: grid; grid-template-columns: 1fr 1.2fr 1fr; grid-template-rows: 1fr 1fr 40px; gap: 6px; padding-top: 6px; background: var(--bg); }
-  #steer button { font-size: 30px; font-weight: 700; line-height: 1; }
-  #steer small { display: block; font-size: 11px; letter-spacing: .1em; color: var(--dim); margin-top: 4px; pointer-events: none; }
-  #steer [data-a=lock] { background: var(--accent); color: #221a04; font-size: 22px; font-weight: 800; }
+  .turn { top: 70px; bottom: 6px; font-size: 34px; line-height: 1; }
+  .turn:active, #steer button:active { filter: brightness(1.5); }
+  .turn small { display: block; font-size: 11px; font-weight: 800; letter-spacing: .1em; color: var(--dim); margin-top: 6px; pointer-events: none; }
+  #rotL { left: 0; }
+  #rotR { right: 0; }
+  #steer { position: absolute; top: 6px; bottom: 6px; display: grid; grid-template-columns: 1fr 1fr; grid-template-rows: 1fr 1.2fr 38px; gap: 6px; background: var(--bg); }
+  #steer button { font-size: 18px; font-weight: 800; }
+  #steer [data-a=lock] { grid-column: 1 / -1; background: var(--accent); color: #221a04; font-size: 24px; }
   #steer [data-a=back] { grid-column: 1 / -1; font-size: 13px; color: var(--dim); }
   .overlay { position: fixed; inset: 0; z-index: 5; background: rgb(14 16 28 / .98); overflow-y: auto; touch-action: pan-y;
     padding: max(18px, env(safe-area-inset-top)) 18px max(24px, env(safe-area-inset-bottom)); }
@@ -88,14 +93,13 @@
   <div id="padWrap">
     <canvas id="pad"></canvas>
     <button id="holdBtn" aria-label="Hold"><canvas></canvas><span>HOLD</span></button>
+    <button class="turn" id="rotL" aria-label="Rotate counter-clockwise">⟲<small>TURN</small></button>
+    <button class="turn" id="rotR" aria-label="Rotate clockwise">⟳<small>TURN</small></button>
     <div id="steer" hidden>
-      <button data-a="ccw">⟲<small>TURN</small></button>
-      <button data-a="floor">⤓<small>FALL</small></button>
-      <button data-a="cw">⟳<small>TURN</small></button>
-      <button data-a="left">◀</button>
+      <button data-a="left">◀ SLIDE</button>
+      <button data-a="right">SLIDE ▶</button>
       <button data-a="lock">LOCK</button>
-      <button data-a="right">▶</button>
-      <button data-a="back">✕ back to aiming</button>
+      <button data-a="back">✕ cancel</button>
     </div>
   </div>
 </div>
@@ -113,9 +117,9 @@
       <button data-v="drag">Drag &amp; flick</button>
     </div>
     <ul id="helpAim">
-      <li><b>One touch = shape + column.</b> The pad is split into rows, one per orientation. Touch the row for the shape you want, under the column you want.</li>
-      <li>Slide sideways to adjust, <b>lift to drop</b>. Slide up off the pad to cancel.</li>
-      <li><b>Tuck or spin:</b> slide down into the bottom strip and lift. The piece lands without locking, and you get move, turn and lock buttons.</li>
+      <li><b>Turn</b> with the buttons on either side.</li>
+      <li><b>Hold a column</b> on the pad under the board, slide to adjust, <b>lift to drop</b>.</li>
+      <li><b>Swipe up</b> while holding, for tucks and spins. The piece lands without locking: <b>slide</b> it, <b>turn</b> it with the side buttons, then <b>lock</b>. Or cancel.</li>
     </ul>
     <ul id="helpDrag" hidden>
       <li><b>Drag</b> sideways to move. <b>Tap</b> the right half to rotate clockwise, the left half for the other way.</li>
@@ -124,10 +128,6 @@
     <div id="sensBox">
       <h2>Drag speed</h2>
       <div class="seg" id="sensSeg"><button data-v="34">Slow</button><button data-v="26">Medium</button><button data-v="19">Fast</button></div>
-    </div>
-    <div id="holdBox">
-      <h2>Hold button</h2>
-      <div class="seg" id="holdSeg"><button data-v="left">Left</button><button data-v="right">Right</button></div>
     </div>
     <h2>Sound</h2>
     <div class="seg" id="soundSeg"><button data-v="on">On</button><button data-v="off">Off</button></div>
@@ -288,7 +288,7 @@ if (typeof module !== 'undefined') module.exports = Engine;
 
 <script>
 'use strict';
-const { Game, SHAPES, LOOKS, W, TOP, GOAL, cellsOf } = Engine;
+const { Game, SHAPES, W, TOP, GOAL, cellsOf } = Engine;
 const $ = id => document.getElementById(id);
 const COLORS = { I: '#ff7a68', O: '#a78bfa', T: '#a8d65c', S: '#f4c14e', Z: '#5cc8f2', J: '#f27eb5', L: '#3fd0ac' };
 const VIS = 22;                  // 20 rows of field plus 2 rows where pieces appear
@@ -298,7 +298,7 @@ const store = {
   get(k, d) { try { return JSON.parse(localStorage.getItem('fortyfall.' + k)) ?? d; } catch { return d; } },
   set(k, v) { try { localStorage.setItem('fortyfall.' + k, JSON.stringify(v)); } catch { /* private mode */ } },
 };
-const opts = Object.assign({ scheme: 'aim', sens: '26', sound: 'on', holdSide: 'left' }, store.get('opts', {}));
+const opts = Object.assign({ scheme: 'aim', sens: '26', sound: 'on' }, store.get('opts', {}));
 
 let game = new Game(), state = 'menu';   // menu | ready | play | paused | done
 let startAt = 0, pausedAt = 0, readyAt = 0, splits = [];
@@ -328,7 +328,7 @@ const clearSound = n => { for (let i = 0; i < n; i++) beep(440 * 2 ** (i * 4 / 1
 // ---------------------------------------------------------------- layout and drawing
 const boardCv = $('board'), nextCv = $('next'), padCv = $('pad');
 const holdCv = $('holdBtn').firstElementChild;
-const STRIP = 40;                // bottom of the pad: slide here to land without locking
+const SWIPE_UP = 38;             // px: this far up while holding a column opens the slide / spin menu
 let cell = 20, padW = 300, padH = 200, boardX = 0;   // boardX: where column 0 starts on the pad
 
 function size(cv, w, h) {
@@ -346,7 +346,8 @@ function layout() {
   const r = padCv.getBoundingClientRect();
   padW = r.width; padH = r.height; size(padCv, padW, padH);
   boardX = boardCv.getBoundingClientRect().left - r.left;
-  $('holdBtn').style.width = Math.max(44, boardX - 6) + 'px';
+  for (const id of ['holdBtn', 'rotL', 'rotR']) $(id).style.width = Math.max(44, boardX - 6) + 'px';
+  $('steer').style.left = boardX + 'px'; $('steer').style.width = cell * W + 'px';
   drawAll();
 }
 function block(c, x, y, s, color, alpha = 1) {
@@ -363,7 +364,7 @@ function mini(c, type, rot, cx, cy, s) {
   for (const [x, y] of cells) block(c, ox + x * s, oy + y * s, s, COLORS[type]);
 }
 function ghostOf() {
-  if (aimTouch && !aimTouch.cancel) return game.lowest(game.aim(aimTouch.look, aimTouch.col));
+  if (aimTouch) return game.lowest(game.aim(game.piece.rot, aimTouch.col));
   return opts.scheme === 'drag' || steering ? game.lowest() : null;
 }
 // Column shading and lines, shared by board and pad so that they read as one grid.
@@ -403,7 +404,10 @@ function drawBoard() {
       if (aiming) { c.strokeStyle = '#fff'; c.lineWidth = 1.5; c.strokeRect(x * cell + 1.5, (y - y0) * cell + 1.5, cell - 3, cell - 3); }
     }
   }
-  for (const [x, y] of cellsOf(game.piece)) block(c, x * cell, (y - y0) * cell, cell, color);
+  for (const [x, y] of cellsOf(game.piece)) {
+    block(c, x * cell, (y - y0) * cell, cell, color);
+    if (steering) { c.strokeStyle = '#fff'; c.lineWidth = 2; c.strokeRect(x * cell + 1, (y - y0) * cell + 1, cell - 2, cell - 2); }   // landed, not locked
+  }
   if (flash > 0) { c.fillStyle = `rgba(255,255,255,${flash * .22})`; c.fillRect(0, cell * 2, w, cell * 20); }
 }
 function drawSides() {
@@ -413,12 +417,12 @@ function drawSides() {
     const count = Math.max(1, Math.min(5, Math.floor(h / 44)));
     for (let i = 0; i < count; i++) mini(c, game.queue[i], 0, 28, 24 + i * 44, i ? 11 : 13);
   }
-  size(holdCv, 48, 40);
-  if (game.held) mini(holdCv.getContext('2d'), game.held, 0, 24, 20, 11);
+  size(holdCv, 48, 42);
+  if (game.held) mini(holdCv.getContext('2d'), game.held, 0, 24, 21, 11);
   $('holdBtn').classList.toggle('used', game.holdUsed);
 }
 function drawPad() {
-  const c = padCv.getContext('2d'), w = cell * W, area = padH - STRIP;
+  const c = padCv.getContext('2d'), w = cell * W;
   c.clearRect(0, 0, padW, padH);
   c.fillStyle = '#0c0e18'; c.fillRect(boardX, 0, w, padH);
   columns(c, boardX, 0, padH);
@@ -431,29 +435,16 @@ function drawPad() {
     return;
   }
   if (state === 'ready' || game.over || game.won) return;
-  const t = aimTouch && !aimTouch.cancel ? aimTouch : null;
-  const type = game.piece.type, looks = LOOKS[type], bh = area / looks.length, color = COLORS[type];
-  const target = t && ghostOf();
-  if (target) {
-    c.fillStyle = color; c.globalAlpha = .22;
+  if (aimTouch) {
+    const target = ghostOf(), color = COLORS[target.type];
+    c.fillStyle = color; c.globalAlpha = .28;
     for (const x of new Set(cellsOf(target).map(p => p[0]))) c.fillRect(boardX + x * cell, 0, cell, padH);
     c.globalAlpha = 1;
+    mini(c, target.type, game.piece.rot, boardX + (aimTouch.col + game.width(game.piece.rot) / 2) * cell, padH / 2, cell * .7);
   }
-  // one row per orientation, pictured in the margin away from the hold button and faintly in the middle
-  const iconX = opts.holdSide === 'left' ? boardX + w + (padW - boardX - w) / 2 : boardX / 2;
-  const s = Math.max(5, Math.min(11, (bh - 6) / 4));
-  looks.forEach((look, i) => {
-    const mid = i * bh + bh / 2, on = t && !t.land && t.look === look;
-    c.fillStyle = on ? 'rgba(255,255,255,.17)' : i % 2 ? 'rgba(255,255,255,.05)' : 'rgba(255,255,255,.015)';
-    c.fillRect(0, i * bh + 1, padW, bh - 2);
-    mini(c, type, look, iconX, mid, s);
-    c.globalAlpha = on ? 1 : .3; mini(c, type, look, boardX + (t ? (t.col + game.width(look) / 2) * cell : w / 2), mid, s); c.globalAlpha = 1;
-  });
-  const land = t && t.land;
-  c.fillStyle = land ? '#ffd166' : '#1f2338';
-  c.beginPath(); c.roundRect(0, area + 2, padW, STRIP - 2, 10); c.fill();
-  c.fillStyle = land ? '#221a04' : '#9298b8'; c.font = '700 12px ui-rounded, system-ui';
-  c.fillText(aimTouch?.cancel ? 'cancelled' : land ? 'lift to land, then steer' : '⤓ slide here to tuck or spin', padW / 2, area + STRIP / 2 + 5);
+  c.fillStyle = '#9298b8';
+  const lines = aimTouch ? ['lift to drop', 'swipe up to slide or spin'] : ['hold a column', 'lift to drop'];
+  lines.forEach((t, i) => c.fillText(t, boardX + w / 2, padH - 30 + i * 17));
 }
 function drawAll() { drawBoard(); drawSides(); drawPad(); }
 
@@ -537,78 +528,88 @@ function afterLock(cleared) {
 
 // ---------------------------------------------------------------- actions shared by all inputs
 const active = () => state === 'play' && !game.over && !game.won;
+// While the slide / spin menu is open the piece always rests on something.
+function settle() { if (steering) game.piece = game.lowest(); }
 function move(dx) {
   if (!active() || !game.shift(dx, 0)) return false;
-  touched(); beep(300, .02, .05); drawAll(); return true;
+  settle(); touched(); beep(300, .02, .05); drawAll(); return true;
 }
 function rotate(turn) {
-  if (!active() || !game.rotate(turn)) return;
-  touched(); beep(520, .03, .07); drawAll();
+  if (!active()) return;
+  if (!game.rotate(turn)) return beep(90, .06, .1);
+  settle(); touched(); beep(520, .03, .07);
+  if (aimTouch) setColumn(aimTouch, aimTouch.x, true);    // the new shape stays centred under the thumb
+  drawAll();
 }
 function hardDrop() { if (active()) afterLock(game.drop()); }
 function hold() {
   if (!active() || !game.hold()) return;
   resetFall(); beep(240, .06, .12);
-  aimTouch = null;
+  aimTouch = null; setSteer(false);    // hold stays reachable while the menu is open
   if (game.over) return finish(performance.now());
   drawAll();
 }
 // ---------------------------------------------------------------- aim & drop
-// The pad's columns sit directly under the board's. Height picks the orientation, once,
-// at touch-down; sliding then only changes the column, so a drifting thumb cannot turn the piece.
+// The pad's columns sit directly under the board's: hold one and lift to drop there,
+// or swipe up to land the piece without locking it and get the slide / spin menu.
 function setColumn(t, x, force) {
-  const width = game.width(t.look), want = (x - boardX) / cell - width / 2;
+  const width = game.width(game.piece.rot), want = (x - boardX) / cell - width / 2;
   // a little stickiness so a resting thumb does not flicker between columns
   if (force || Math.abs(want - t.col) > .62) {
     const col = Math.max(0, Math.min(W - width, Math.round(want)));
     if (col !== t.col && !force) beep(340, .015, .04);
     t.col = col;
   }
+  t.x = x;
 }
 function aimStart(e) {
-  const r = padCv.getBoundingClientRect(), x = e.clientX - r.left, y = e.clientY - r.top;
-  // The margins hold pictures and the hold button: a tap well outside the columns drops nothing.
-  const land = y >= padH - STRIP;
-  if (!land && (x < boardX - 16 || x > boardX + cell * W + 16)) return false;
-  const looks = LOOKS[game.piece.type];
-  const look = looks[land ? 0 : Math.max(0, Math.min(looks.length - 1, Math.floor(y / ((padH - STRIP) / looks.length))))];
-  aimTouch = { id: e.pointerId, look, col: 0, land, cancel: false };
+  const r = padCv.getBoundingClientRect(), x = e.clientX - r.left;
+  // the margins hold buttons: a tap well outside the columns drops nothing
+  if (x < boardX - 16 || x > boardX + cell * W + 16) return false;
+  aimTouch = { id: e.pointerId, x, col: 0 };
   setColumn(aimTouch, x, true);
+  aimTouch.from = { x, y: e.clientY, col: aimTouch.col };
   beep(420, .02, .05);
   drawAll();
   return true;
 }
 function aimMove(e) {
-  const t = aimTouch, r = padCv.getBoundingClientRect(), y = e.clientY - r.top;
-  const before = [t.col, t.land, t.cancel].join();
-  t.cancel = y < -24;
-  t.land = y >= padH - STRIP;
-  if (!t.cancel) setColumn(t, e.clientX - r.left);
-  if ([t.col, t.land, t.cancel].join() !== before) drawAll();
+  const t = aimTouch, x = e.clientX - padCv.getBoundingClientRect().left, from = t.from, before = t.col;
+  const rise = from.y - e.clientY, run = Math.abs(x - from.x);
+  // a swipe up lands the piece in the column held before the swipe began
+  if (rise > SWIPE_UP && rise > run) return openSteer(from.col);
+  setColumn(t, x);
+  // measure the swipe from wherever the thumb last slid sideways or dipped
+  if ((run > 14 && run > rise) || rise < 0) t.from = { x, y: e.clientY, col: t.col };
+  if (t.col !== before) drawAll();
+}
+function openSteer(col) {
+  aimTouch = null;
+  if (!active()) return;
+  game.piece = game.lowest(game.aim(game.piece.rot, col));
+  setSteer(true); beep(200, .05, .1); drawAll();
 }
 function aimEnd(cancelled) {
   const t = aimTouch;
   aimTouch = null;
-  if (!t.cancel && !cancelled && active()) {
-    game.piece = game.aim(t.look, t.col);
-    if (!t.land) return hardDrop();
-    game.piece = game.lowest();
-    setSteer(true); beep(200, .05, .1);
+  if (!cancelled && active()) {
+    game.piece = game.aim(game.piece.rot, t.col);
+    return hardDrop();
   }
   drawAll();
 }
 
-// ---------------------------------------------------------------- steering, for tucks and spins
+// ---------------------------------------------------------------- the slide / spin menu
 let repeatTimer = 0;
 const stopRepeat = () => clearTimeout(repeatTimer);
 function setSteer(on) {
   steering = on; stopRepeat();
   $('steer').hidden = !on;
+  for (const id of ['rotL', 'rotR']) $(id).lastElementChild.textContent = on ? 'SPIN' : 'TURN';
 }
 const STEER = {
-  ccw: () => rotate(3), cw: () => rotate(1), lock: hardDrop,
+  lock: hardDrop,
   left: () => move(-1), right: () => move(1),
-  floor: () => { if (!active()) return; game.piece = game.lowest(); beep(200, .05, .1); drawAll(); },
   back: () => { game.piece = game.fresh(game.piece.type); setSteer(false); drawAll(); },
 };
 for (const b of $('steer').children) {
@@ -617,8 +618,8 @@ for (const b of $('steer').children) {
     e.preventDefault(); stopRepeat();
     STEER[a]();
     if (a !== 'left' && a !== 'right') return;
-    const again = () => { if (active() && STEER[a]()) repeatTimer = setTimeout(again, 70); };
-    repeatTimer = setTimeout(again, 220);
+    const again = () => { if (active() && STEER[a]()) repeatTimer = setTimeout(again, 90); };
+    repeatTimer = setTimeout(again, 250);
   });
   for (const type of ['pointerup', 'pointercancel', 'lostpointercapture']) b.addEventListener(type, stopRepeat);
 }
@@ -689,6 +690,8 @@ for (const el of [padCv, boardCv]) {
 }
 const press = (el, fn) => el.addEventListener('pointerdown', e => { e.preventDefault(); unlockAudio(); fn(); });
 press($('holdBtn'), hold);
+press($('rotL'), () => rotate(3));
+press($('rotR'), () => rotate(1));
 press($('restartBtn'), start);
 press($('menuBtn'), openMenu);
 $('playBtn').addEventListener('click', play);
@@ -699,15 +702,12 @@ for (const type of ['touchstart', 'touchmove', 'touchend'])
   $('app').addEventListener(type, e => e.preventDefault(), { passive: false });
 for (const type of ['gesturestart', 'dblclick', 'contextmenu']) document.addEventListener(type, e => e.preventDefault());
 
-const SETTINGS = [['schemeSeg', 'scheme'], ['sensSeg', 'sens'], ['holdSeg', 'holdSide'], ['soundSeg', 'sound']];
+const SETTINGS = [['schemeSeg', 'scheme'], ['sensSeg', 'sens'], ['soundSeg', 'sound']];
 function syncOpts() {
   for (const [id, key] of SETTINGS)
     for (const b of $(id).children) b.setAttribute('aria-pressed', b.dataset.v === opts[key]);
   $('helpAim').hidden = opts.scheme !== 'aim';
   $('helpDrag').hidden = $('sensBox').hidden = opts.scheme !== 'drag';
-  // the hold button sits in the margin beside the pad's columns
-  const h = $('holdBtn').style;
-  h.left = opts.holdSide === 'left' ? '0' : 'auto'; h.right = opts.holdSide === 'left' ? 'auto' : '0';
 }
 for (const [id, key] of SETTINGS)
   $(id).addEventListener('click', e => {

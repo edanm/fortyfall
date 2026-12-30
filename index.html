@@ -116,7 +116,7 @@
     <ul id="helpAim">
       <li id="helpButtons"><b>Turn</b> with the buttons on either side.</li>
       <li id="helpRows"><b>Pick the shape</b> by touching its row on the pad.</li>
-      <li><b>Hold a column</b> under the board and slide to adjust. <b>Lift</b> or <b>swipe up</b> to drop.</li>
+      <li><b>Hold a column</b> under the board and slide to adjust. <b>Lift</b> or <b>swipe up</b> to drop. The <b>●</b> block goes in your thumb's column: the middle of the piece, or left of middle if its width is even.</li>
       <li><b>Swipe down</b> for tucks and spins. The piece lands without locking: keep sliding your finger to move it, turn it with the side buttons, then <b>swipe up</b> or tap <b>Lock</b>.</li>
     </ul>
     <ul id="helpDrag" hidden>
@@ -366,6 +366,12 @@ function mini(c, type, rot, cx, cy, s) {
   const ox = cx - (Math.min(...xs) + Math.max(...xs) + 1) * s / 2, oy = cy - (Math.min(...ys) + Math.max(...ys) + 1) * s / 2;
   for (const [x, y] of cells) block(c, ox + x * s, oy + y * s, s, COLORS[type]);
 }
+// Marks the block that sits in the thumb's column.
+function dot(c, x, y) {
+  c.beginPath(); c.arc(x, y, Math.max(3, cell * .17), 0, 7);
+  c.fillStyle = '#fff'; c.fill();
+  c.lineWidth = 1.5; c.strokeStyle = '#141726'; c.stroke();
+}
 function ghostOf() {
   if (aimTouch) return game.lowest(game.aim(game.piece.rot, aimTouch.col));
   return opts.scheme === 'drag' || steering ? game.lowest() : null;
@@ -405,6 +411,7 @@ function drawBoard() {
     for (const [x, y] of cellsOf(ghost)) {
       block(c, x * cell, (y - y0) * cell, cell, color, aiming ? .55 : .22);
       if (aiming) { c.strokeStyle = '#fff'; c.lineWidth = 1.5; c.strokeRect(x * cell + 1.5, (y - y0) * cell + 1.5, cell - 3, cell - 3); }
+      if (aiming && x === aimTouch.finger) dot(c, (x + .5) * cell, (y - y0 + .5) * cell);
     }
   }
   for (const [x, y] of cellsOf(game.piece)) {
@@ -444,10 +451,20 @@ function drawPad() {
   if (target) {
     c.fillStyle = color; c.globalAlpha = .28;
     for (const x of new Set(cellsOf(target).map(p => p[0]))) c.fillRect(boardX + x * cell, 0, cell, padH);
+    if (aimTouch) c.fillRect(boardX + aimTouch.finger * cell, 0, cell, padH);    // the thumb's column, twice as bright
     c.globalAlpha = 1;
   }
+  // The aimed piece drawn on the pad, column for column under its place on the board.
+  const aligned = (top, high) => {
+    const cells = SHAPES[type][game.piece.rot], left = Math.min(...cells.map(p => p[0])), up = Math.min(...cells.map(p => p[1]));
+    for (const [px, py] of cells) {
+      const col = aimTouch.col + px - left, x = boardX + col * cell, y = top + (py - up) * high;
+      c.fillStyle = color; c.beginPath(); c.roundRect(x + 1, y + 1, cell - 2, high - 2, 4); c.fill();
+      if (col === aimTouch.finger) dot(c, x + cell / 2, y + high / 2);
+    }
+  };
   if (steering) return say(['slide to move', 'swipe up to lock'], (padH - 46) / 2 - 4);
-  const under = rot => boardX + (aimTouch ? aimTouch.col + game.width(rot) / 2 : W / 2) * cell;
+  const under = rot => boardX + (aimTouch ? colFor(aimTouch.finger, game.width(rot)) + game.width(rot) / 2 : W / 2) * cell;
   if (rowsMode()) {
     // one row per orientation, pictured in both margins and faintly in the middle
     const looks = LOOKS[type], bh = padH / looks.length, s = Math.max(5, Math.min(11, (bh - 6) / 4));
@@ -456,11 +473,15 @@ function drawPad() {
       c.fillStyle = on ? 'rgba(255,255,255,.17)' : i % 2 ? 'rgba(255,255,255,.05)' : 'rgba(255,255,255,.015)';
       c.fillRect(0, i * bh + 1, padW, bh - 2);
       for (const x of [boardX / 2, (boardX + w + padW) / 2]) mini(c, type, look, x, mid, s);
-      c.globalAlpha = on ? 1 : .3; mini(c, type, look, under(look), mid, s); c.globalAlpha = 1;
+      if (on) {
+        const rows = SHAPES[type][look].map(p => p[1]), tall = Math.max(...rows) - Math.min(...rows) + 1;
+        const high = Math.min(cell, (bh - 6) / tall);
+        aligned(mid - tall * high / 2, high);
+      } else { c.globalAlpha = .3; mini(c, type, look, under(look), mid, s); c.globalAlpha = 1; }
     });
     return;
   }
-  if (aimTouch) mini(c, type, game.piece.rot, under(game.piece.rot), padH * .34, cell * .7);
+  if (aimTouch) aligned(7, Math.min(cell, (padH - 46) / 4));
   say(aimTouch ? ['lift or swipe up: drop', 'swipe down: slide or spin'] : ['hold a column', 'lift to drop'], padH - 30);
 }
 function drawAll() { drawBoard(); drawSides(); drawPad(); }
@@ -570,14 +591,19 @@ function hold() {
 // The pad's columns sit directly under the board's. Hold one, then lift or swipe up to drop
 // there, or swipe down to land the piece unlocked and keep sliding it with the same finger.
 const padX = e => e.clientX - padCv.getBoundingClientRect().left;
+// The column under the thumb always gets the same part of the piece: its middle, or the
+// left of the two middle columns when the width is even. Against a wall the piece stops.
+const anchorOf = width => (width - 1) >> 1;
+const colFor = (finger, width) => Math.max(0, Math.min(W - width, finger - anchorOf(width)));
 function setColumn(t, x, force) {
-  const width = game.width(game.piece.rot), want = (x - boardX) / cell - width / 2;
-  // a little stickiness so a resting thumb does not flicker between columns
-  if (force || Math.abs(want - t.col) > .62) {
-    const col = Math.max(0, Math.min(W - width, Math.round(want)));
-    if (col !== t.col && !force) beep(340, .015, .04);
-    t.col = col;
+  const at = (x - boardX) / cell;
+  // a little stickiness so a thumb resting on a column line does not flicker
+  if (t.finger === undefined || at < t.finger - .12 || at > t.finger + 1.12) {
+    const finger = Math.max(0, Math.min(W - 1, Math.floor(at)));
+    if (finger !== t.finger && !force) beep(340, .015, .04);
+    t.finger = finger;
   }
+  t.col = colFor(t.finger, game.width(game.piece.rot));
   t.x = x;
 }
 function aimStart(e) {
@@ -592,21 +618,22 @@ function aimStart(e) {
   }
   aimTouch = { id: e.pointerId, x, col: 0 };
   setColumn(aimTouch, x, true);
-  aimTouch.from = { x, y: e.clientY, col: aimTouch.col };
+  aimTouch.from = { x, y: e.clientY, finger: aimTouch.finger };
   beep(420, .02, .05);
   drawAll();
   return true;
 }
 function aimMove(e) {
-  const t = aimTouch, x = padX(e), from = t.from, before = t.col;
+  const t = aimTouch, x = padX(e), from = t.from, before = t.finger;
   const dy = e.clientY - from.y, run = Math.abs(x - from.x);
   // either swipe uses the column held before the swipe began
-  if (-dy > SWIPE_UP && -dy > run) return dropAt(from.col);
-  if (dy > SWIPE_DOWN && dy > run) return openSteer(from.col, e);
+  const held = colFor(from.finger, game.width(game.piece.rot));
+  if (-dy > SWIPE_UP && -dy > run) return dropAt(held);
+  if (dy > SWIPE_DOWN && dy > run) return openSteer(held, e);
   setColumn(t, x);
   // measure the swipe from wherever the thumb last slid sideways
-  if (run > 14 && run > Math.abs(dy)) t.from = { x, y: e.clientY, col: t.col };
-  if (t.col !== before) drawAll();
+  if (run > 14 && run > Math.abs(dy)) t.from = { x, y: e.clientY, finger: t.finger };
+  if (t.finger !== before) drawAll();
 }
 function dropAt(col) {
   aimTouch = null;

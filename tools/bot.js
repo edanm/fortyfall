@@ -18,6 +18,7 @@
     }
     return lines * 8 - holes * 36 - height * 5 - bumps * 2;
   };
+  opts.scheme = 'aim'; opts.picker = 'buttons'; syncOpts(); layout();
   document.getElementById('restartBtn').dispatchEvent(new PointerEvent('pointerdown', { bubbles: true }));
   await sleep(1300);
   while (state === 'play') {

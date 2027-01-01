@@ -518,30 +518,29 @@ function drawPad() {
   else mini(c, type, game.piece.rot, boardX + w / 2, (padH - 34) / 2, Math.min(cell * .7, (padH - 46) / 4), true);
   say(aimTouch ? ['lift or swipe up: drop', 'swipe down: slide or spin'] : ['hold a column', 'lift to drop'], padH - 30);
 }
-// Every position the piece can take, each tile under the columns it fills. Neighbouring
-// positions would overlap, so a piece w columns wide is dealt into w staggered lanes.
+// Every position the piece can take, in order from left to right. Each tile is centred under
+// the place the piece would fill, and tiles alternate between two rows like bricks, so each one
+// is two columns wide and nothing overlaps. An upright I is narrow enough for a single row.
+const tileRows = wide => wide === 1 ? 1 : 2;
 function drawTiles(c, type, color) {
-  const rot = game.piece.rot, cells = SHAPES[type][rot], wide = game.width(rot);
+  const rot = game.piece.rot, cells = SHAPES[type][rot], wide = game.width(rot), rows = tileRows(wide);
   const left = Math.min(...cells.map(p => p[0])), up = Math.min(...cells.map(p => p[1]));
   const tall = Math.max(...cells.map(p => p[1])) - up + 1;
-  const lane = padH / wide, high = Math.min(cell, (lane - 10) / tall);
+  const high = padH / rows, span = rows * cell;
+  // the pictures are drawn small enough to fit their tile
+  const s2 = Math.min(cell * .68, (span - 5) / wide, (high - 12) / tall);
   if (aimTouch) {
     c.fillStyle = color; c.globalAlpha = .25;
     c.fillRect(boardX + aimTouch.col * cell, 0, wide * cell, padH);
     c.globalAlpha = 1;
   }
   for (let col = 0; col <= W - wide; col++) {
-    const x = boardX + col * cell, y = (col % wide) * lane, on = aimTouch?.col === col;
-    c.beginPath(); c.roundRect(x + 1.5, y + 3, wide * cell - 3, lane - 6, 7);
+    const mid = boardX + (col + wide / 2) * cell, y = (col % rows) * high, on = aimTouch?.col === col;
+    c.beginPath(); c.roundRect(mid - span / 2 + 1, y + 3, span - 2, high - 6, 7);
     c.fillStyle = on ? 'rgba(255,255,255,.3)' : 'rgba(255,255,255,.08)'; c.fill();
-    c.strokeStyle = on ? '#fff' : 'rgba(255,255,255,.2)'; c.lineWidth = on ? 2 : 1; c.stroke();
-    c.globalAlpha = on ? 1 : .85; c.fillStyle = color;
-    for (const [px, py] of cells) {
-      c.beginPath();
-      c.roundRect(x + (px - left) * cell + 2.5, y + (lane - tall * high) / 2 + (py - up) * high + 1, cell - 5, high - 2, 3);
-      c.fill();
-    }
-    c.globalAlpha = 1;
+    c.strokeStyle = on ? '#fff' : 'rgba(255,255,255,.18)'; c.lineWidth = on ? 2 : 1; c.stroke();
+    for (const [px, py] of cells)
+      block(c, mid + (px - left - wide / 2) * s2, y + high / 2 + (py - up - tall / 2) * s2, s2, color, on ? 1 : .8);
   }
 }
 function drawAll() { drawBoard(); drawSides(); drawPad(); }
@@ -666,12 +665,12 @@ const padX = e => e.clientX - padCv.getBoundingClientRect().left;
 // middle (the left of the two when the width is even), as chosen in the menu. Walls stop it.
 const anchorOf = width => opts.anchor === 'left' ? 0 : (width - 1) >> 1;
 const colFor = (finger, width) => Math.max(0, Math.min(W - width, finger - anchorOf(width)));
-// The position whose tile is at this point, or the nearest one in that lane.
+// The position whose tile is at this point, or the nearest one in that row.
 function tileAt(x, y) {
-  const wide = game.width(game.piece.rot);
-  const lane = Math.max(0, Math.min(wide - 1, Math.floor(y / (padH / wide))));
-  const step = Math.round(((x - boardX) / cell - wide / 2 - lane) / wide);
-  return lane + wide * Math.max(0, Math.min(Math.floor((W - wide - lane) / wide), step));
+  const wide = game.width(game.piece.rot), rows = tileRows(wide);
+  const row = Math.max(0, Math.min(rows - 1, Math.floor(y / (padH / rows))));
+  const step = Math.round(((x - boardX) / cell - wide / 2 - row) / rows);
+  return row + rows * Math.max(0, Math.min(Math.floor((W - wide - row) / rows), step));
 }
 function setColumn(t, x, force) {
   if (tilesMode()) {    // the touched tile, then one column for each column the thumb slides

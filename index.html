@@ -116,7 +116,8 @@
     <ul id="helpAim">
       <li id="helpButtons"><b>Turn</b> with the buttons on either side.</li>
       <li id="helpRows"><b>Pick the shape</b> by touching its row on the pad.</li>
-      <li><b>Hold a column</b> under the board and slide to adjust. <b>Lift</b> or <b>swipe up</b> to drop. The <b>●</b> block goes in your thumb's column: the middle of the piece, or left of middle if its width is even.</li>
+      <li><b>Hold a column</b> under the board and slide to adjust. <b>Lift</b> or <b>swipe up</b> to drop. The <b>●</b> block is the one that goes in your thumb's column.</li>
+      <li><b>Tap the field</b> to turn too: right half clockwise, left half the other way.</li>
       <li><b>Swipe down</b> for tucks and spins. The piece lands without locking: keep sliding your finger to move it, turn it with the side buttons, then <b>swipe up</b> or tap <b>Lock</b>.</li>
     </ul>
     <ul id="helpDrag" hidden>
@@ -126,6 +127,10 @@
     <div id="pickerBox">
       <h2>Choosing the shape</h2>
       <div class="seg" id="pickerSeg"><button data-v="buttons">Turn buttons</button><button data-v="rows">Rows on pad</button></div>
+    </div>
+    <div id="anchorBox">
+      <h2>Your thumb's column gets the piece's</h2>
+      <div class="seg" id="anchorSeg"><button data-v="middle">Middle</button><button data-v="left">Left edge</button></div>
     </div>
     <div id="sensBox">
       <h2>Drag speed</h2>
@@ -300,7 +305,7 @@ const store = {
   get(k, d) { try { return JSON.parse(localStorage.getItem('fortyfall.' + k)) ?? d; } catch { return d; } },
   set(k, v) { try { localStorage.setItem('fortyfall.' + k, JSON.stringify(v)); } catch { /* private mode */ } },
 };
-const opts = Object.assign({ scheme: 'aim', sens: '26', sound: 'on', picker: 'buttons' }, store.get('opts', {}));
+const opts = Object.assign({ scheme: 'aim', sens: '26', sound: 'on', picker: 'buttons', anchor: 'middle' }, store.get('opts', {}));
 
 let game = new Game(), state = 'menu';   // menu | ready | play | paused | done
 let startAt = 0, pausedAt = 0, readyAt = 0, splits = [];
@@ -360,17 +365,20 @@ function block(c, x, y, s, color, alpha = 1) {
   c.globalAlpha = 1;
 }
 // Draw a shape centred on (cx, cy).
-function mini(c, type, rot, cx, cy, s) {
+function mini(c, type, rot, cx, cy, s, marked) {
   const cells = SHAPES[type][rot];
   const xs = cells.map(p => p[0]), ys = cells.map(p => p[1]);
   const ox = cx - (Math.min(...xs) + Math.max(...xs) + 1) * s / 2, oy = cy - (Math.min(...ys) + Math.max(...ys) + 1) * s / 2;
   for (const [x, y] of cells) block(c, ox + x * s, oy + y * s, s, COLORS[type]);
+  if (!marked) return;
+  const col = Math.min(...xs) + anchorOf(Math.max(...xs) - Math.min(...xs) + 1);
+  for (const [x, y] of cells) if (x === col) dot(c, ox + (x + .5) * s, oy + (y + .5) * s, Math.max(1.8, s * .19));
 }
 // Marks the block that sits in the thumb's column.
-function dot(c, x, y) {
-  c.beginPath(); c.arc(x, y, Math.max(3, cell * .17), 0, 7);
+function dot(c, x, y, r = Math.max(3, cell * .17)) {
+  c.beginPath(); c.arc(x, y, r, 0, 7);
   c.fillStyle = '#fff'; c.fill();
-  c.lineWidth = 1.5; c.strokeStyle = '#141726'; c.stroke();
+  c.lineWidth = Math.min(1.5, r * .4); c.strokeStyle = '#141726'; c.stroke();
 }
 function ghostOf() {
   if (aimTouch) return game.lowest(game.aim(game.piece.rot, aimTouch.col));
@@ -414,8 +422,12 @@ function drawBoard() {
       if (aiming && x === aimTouch.finger) dot(c, (x + .5) * cell, (y - y0 + .5) * cell);
     }
   }
+  // the waiting piece carries the dot too, so you know what your thumb will control
+  const marked = opts.scheme === 'aim' && !steering
+    ? Math.min(...cellsOf(game.piece).map(p => p[0])) + anchorOf(game.width(game.piece.rot)) : -1;
   for (const [x, y] of cellsOf(game.piece)) {
     block(c, x * cell, (y - y0) * cell, cell, color);
+    if (x === marked) dot(c, (x + .5) * cell, (y - y0 + .5) * cell);
     if (steering) { c.strokeStyle = '#fff'; c.lineWidth = 2; c.strokeRect(x * cell + 1, (y - y0) * cell + 1, cell - 2, cell - 2); }   // landed, not locked
   }
   if (flash > 0) { c.fillStyle = `rgba(255,255,255,${flash * .22})`; c.fillRect(0, cell * 2, w, cell * 20); }
@@ -472,16 +484,17 @@ function drawPad() {
       const mid = i * bh + bh / 2, on = aimTouch && game.piece.rot === look;
       c.fillStyle = on ? 'rgba(255,255,255,.17)' : i % 2 ? 'rgba(255,255,255,.05)' : 'rgba(255,255,255,.015)';
       c.fillRect(0, i * bh + 1, padW, bh - 2);
-      for (const x of [boardX / 2, (boardX + w + padW) / 2]) mini(c, type, look, x, mid, s);
+      for (const x of [boardX / 2, (boardX + w + padW) / 2]) mini(c, type, look, x, mid, s, true);
       if (on) {
         const rows = SHAPES[type][look].map(p => p[1]), tall = Math.max(...rows) - Math.min(...rows) + 1;
         const high = Math.min(cell, (bh - 6) / tall);
         aligned(mid - tall * high / 2, high);
-      } else { c.globalAlpha = .3; mini(c, type, look, under(look), mid, s); c.globalAlpha = 1; }
+      } else { c.globalAlpha = .45; mini(c, type, look, under(look), mid, s, true); c.globalAlpha = 1; }
     });
     return;
   }
   if (aimTouch) aligned(7, Math.min(cell, (padH - 46) / 4));
+  else mini(c, type, game.piece.rot, boardX + w / 2, (padH - 34) / 2, Math.min(cell * .7, (padH - 46) / 4), true);
   say(aimTouch ? ['lift or swipe up: drop', 'swipe down: slide or spin'] : ['hold a column', 'lift to drop'], padH - 30);
 }
 function drawAll() { drawBoard(); drawSides(); drawPad(); }
@@ -591,9 +604,9 @@ function hold() {
 // The pad's columns sit directly under the board's. Hold one, then lift or swipe up to drop
 // there, or swipe down to land the piece unlocked and keep sliding it with the same finger.
 const padX = e => e.clientX - padCv.getBoundingClientRect().left;
-// The column under the thumb always gets the same part of the piece: its middle, or the
-// left of the two middle columns when the width is even. Against a wall the piece stops.
-const anchorOf = width => (width - 1) >> 1;
+// The column under the thumb always gets the same part of the piece: its left edge, or its
+// middle (the left of the two when the width is even), as chosen in the menu. Walls stop it.
+const anchorOf = width => opts.anchor === 'left' ? 0 : (width - 1) >> 1;
 const colFor = (finger, width) => Math.max(0, Math.min(W - width, finger - anchorOf(width)));
 function setColumn(t, x, force) {
   const at = (x - boardX) / cell;
@@ -758,6 +771,15 @@ for (const el of [padCv, boardCv]) {
 }
 const press = (el, fn) => el.addEventListener('pointerdown', e => { e.preventDefault(); unlockAudio(); fn(); });
 press($('holdBtn'), hold);
+// In aim & drop the whole upper field turns the piece, like the side buttons do
+// (drag & flick handles its own taps on the board).
+$('stage').addEventListener('pointerdown', e => {
+  if (opts.scheme !== 'aim' || e.target.closest('button') || !active()) return;
+  if (rowsMode() && !steering && !aimTouch) return;    // there the row you touch picks the shape
+  e.preventDefault(); unlockAudio();
+  const r = boardCv.getBoundingClientRect();
+  rotate(e.clientX < r.left + r.width / 2 ? 3 : 1);
+});
 press($('rotL'), () => rotate(3));
 press($('rotR'), () => rotate(1));
 press($('restartBtn'), start);
@@ -770,13 +792,13 @@ for (const type of ['touchstart', 'touchmove', 'touchend'])
   $('app').addEventListener(type, e => e.preventDefault(), { passive: false });
 for (const type of ['gesturestart', 'dblclick', 'contextmenu']) document.addEventListener(type, e => e.preventDefault());
 
-const SETTINGS = [['schemeSeg', 'scheme'], ['pickerSeg', 'picker'], ['sensSeg', 'sens'], ['soundSeg', 'sound']];
+const SETTINGS = [['schemeSeg', 'scheme'], ['pickerSeg', 'picker'], ['anchorSeg', 'anchor'], ['sensSeg', 'sens'], ['soundSeg', 'sound']];
 function syncOpts() {
   for (const [id, key] of SETTINGS)
     for (const b of $(id).children) b.setAttribute('aria-pressed', b.dataset.v === opts[key]);
   $('helpAim').hidden = opts.scheme !== 'aim';
   $('helpDrag').hidden = $('sensBox').hidden = opts.scheme !== 'drag';
-  $('pickerBox').hidden = opts.scheme !== 'aim';
+  $('pickerBox').hidden = $('anchorBox').hidden = opts.scheme !== 'aim';
   $('helpRows').hidden = !rowsMode(); $('helpButtons').hidden = rowsMode();
   $('app').classList.toggle('rows', rowsMode());
   showTurns();

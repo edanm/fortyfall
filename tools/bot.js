@@ -32,7 +32,7 @@
     const press = id => document.getElementById(id).dispatchEvent(new PointerEvent('pointerdown', { pointerId: 2 }));
     for (const id of [[], ['rotR'], ['rotR', 'rotR'], ['rotL']][best.look]) press(id);
     const r = pad.getBoundingClientRect(), y = r.top + 40;
-    const x = r.left + boardX + (best.col + ((game.width(best.look) - 1) >> 1) + .5) * cell;
+    const x = r.left + boardX + (best.col + anchorOf(game.width(best.look)) + .5) * cell;
     const before = game.pieces;
     fire(pad, 'pointerdown', x, y); fire(pad, 'pointerup', x, y);
     if (game.pieces !== before + 1) return 'piece did not lock';

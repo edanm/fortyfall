@@ -21,7 +21,10 @@ orientation.
 **Drag & flick**: drag to move, tap to rotate, flick down to drop, flick up to hold.
 Pieces fall and lock as usual.
 
-**Keyboard**: arrows, Space, ↑/X, Z, A (180°), C/Shift to hold, R to restart.
+**Keyboard**: arrows, Space, ↑/X, Z, A (180°), C/Shift to hold, U to undo, R to restart.
+
+**Undo** takes back the last placement or hold, as far back as you like, also after a run
+ends. A run that used it isn't saved to best times.
 
 ## Rules
 

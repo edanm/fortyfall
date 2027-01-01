@@ -58,4 +58,16 @@ for (const t of TYPES) for (const look of LOOKS[t]) {
 // the 40th line wins
 { const g = withPiece('I'); g.lines = 39; fill(g, ['#########.']); g.piece = g.aim(1, 9); g.drop(); assert(g.won); }
 
+// undo rewinds placements and holds exactly, including the pieces still to come
+{ const g = new Game(11), state = () => JSON.stringify([g.grid, g.queue, g.seed, g.piece, g.held, g.holdUsed, g.lines, g.pieces]);
+  const seen = [];
+  for (let i = 0; i < 30; i++) { seen.push(state()); if (i % 5 === 2) g.hold(); else { g.piece = g.aim(0, (i * 3) % 7); g.drop(); } if (g.over) break; }
+  const ahead = state();
+  for (let i = seen.length - 1; i >= 0; i--) { assert(g.undo()); assert.strictEqual(state(), seen[i], 'step ' + i); }
+  assert(!g.undo() && g.undone && !g.over && ahead); }
+
+// undo restores cleared lines
+{ const g = withPiece('I'); fill(g, ['#########.']); g.piece = g.aim(1, 9); g.drop(); assert.strictEqual(g.lines, 1);
+  g.undo(); assert.strictEqual(g.lines, 0); assert.strictEqual(count(g), 9); assert.strictEqual(g.piece.type, 'I'); }
+
 console.log('all engine tests passed');

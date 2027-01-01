@@ -135,6 +135,8 @@
     <div id="anchorBox">
       <h2>Your thumb's column gets the piece's</h2>
       <div class="seg" id="anchorSeg"><button data-v="middle">Middle</button><button data-v="left">Left edge</button></div>
+      <h2 style="margin:12px 0 6px">Measured on</h2>
+      <div class="seg" id="anchorOnSeg"><button data-v="whole">Whole piece</button><button data-v="low">Lowest blocks</button></div>
     </div>
     <div id="sensBox">
       <h2>Drag speed</h2>
@@ -142,7 +144,7 @@
     </div>
     <h2>Sound</h2>
     <div class="seg" id="soundSeg"><button data-v="on">On</button><button data-v="off">Off</button></div>
-    <p class="note">Tip: in Safari use Share → Add to Home Screen to play full screen.<br>Keyboard: ← → move · ↓ soft drop · Space drop · ↑/X, Z, A rotate · C hold · U undo · R restart<br>Version 14</p>
+    <p class="note">Tip: in Safari use Share → Add to Home Screen to play full screen.<br>Keyboard: ← → move · ↓ soft drop · Space drop · ↑/X, Z, A rotate · C hold · U undo · R restart<br>Version 15</p>
   </div>
 </div>
 
@@ -323,7 +325,7 @@ const store = {
   get(k, d) { try { return JSON.parse(localStorage.getItem('fortyfall.' + k)) ?? d; } catch { return d; } },
   set(k, v) { try { localStorage.setItem('fortyfall.' + k, JSON.stringify(v)); } catch { /* private mode */ } },
 };
-const opts = Object.assign({ scheme: 'aim', sens: '26', sound: 'on', pad: 'positions', anchor: 'middle' }, store.get('opts', {}));
+const opts = Object.assign({ scheme: 'aim', sens: '26', sound: 'on', pad: 'positions', anchor: 'middle', anchorOn: 'whole' }, store.get('opts', {}));
 
 let game = new Game(), state = 'menu';   // menu | ready | play | paused | done
 let doneMs = 0, startAt = 0, pausedAt = 0, readyAt = 0, splits = [];
@@ -390,8 +392,8 @@ function mini(c, type, rot, cx, cy, s, marked) {
   const ox = cx - (Math.min(...xs) + Math.max(...xs) + 1) * s / 2, oy = cy - (Math.min(...ys) + Math.max(...ys) + 1) * s / 2;
   for (const [x, y] of cells) block(c, ox + x * s, oy + y * s, s, COLORS[type]);
   if (!marked) return;
-  const col = Math.min(...xs) + anchorOf(Math.max(...xs) - Math.min(...xs) + 1);
-  for (const [x, y] of cells) if (x === col) dot(c, ox + (x + .5) * s, oy + (y + .5) * s, Math.max(1.8, s * .19));
+  const { dotted } = anchorOf(type, rot);
+  for (const [i, [x, y]] of cells.entries()) if (dotted[i]) dot(c, ox + (x + .5) * s, oy + (y + .5) * s, Math.max(1.8, s * .19));
 }
 // Marks the block that sits in the thumb's column.
 function dot(c, x, y, r = Math.max(3, cell * .17)) {
@@ -428,6 +430,10 @@ function drawBoard() {
     if (game.grid[y][x]) block(c, x * cell, (y - y0) * cell, cell, COLORS[game.grid[y][x]]);
   if (game.over || game.won) return;
   const ghost = ghostOf(), color = COLORS[game.piece.type];
+  // the waiting piece and its preview both carry the dot, so you know what your thumb controls
+  const dots = opts.scheme === 'aim' && !tilesMode();
+  const dotsOn = p => dots ? anchorOf(p.type, p.rot).dotted : [];    // each by its own rotation state
+  const ghostDots = ghost ? dotsOn(ghost) : [], pieceDots = dotsOn(game.piece);
   if (ghost) {
     const aiming = !!aimTouch;
     if (aiming) {
@@ -435,18 +441,15 @@ function drawBoard() {
       for (const x of new Set(cellsOf(ghost).map(p => p[0]))) c.fillRect(x * cell, cell * 2, cell, cell * 20);
       c.globalAlpha = 1;
     }
-    for (const [x, y] of cellsOf(ghost)) {
+    for (const [i, [x, y]] of cellsOf(ghost).entries()) {
       block(c, x * cell, (y - y0) * cell, cell, color, aiming ? .55 : .22);
       if (aiming) { c.strokeStyle = '#fff'; c.lineWidth = 1.5; c.strokeRect(x * cell + 1.5, (y - y0) * cell + 1.5, cell - 3, cell - 3); }
-      if (aiming && x === aimTouch.finger) dot(c, (x + .5) * cell, (y - y0 + .5) * cell);
+      if (aiming && ghostDots[i]) dot(c, (x + .5) * cell, (y - y0 + .5) * cell);
     }
   }
-  // the waiting piece carries the dot too, so you know what your thumb will control
-  const marked = opts.scheme === 'aim' && !tilesMode() && !steering
-    ? Math.min(...cellsOf(game.piece).map(p => p[0])) + anchorOf(game.width(game.piece.rot)) : -1;
-  for (const [x, y] of cellsOf(game.piece)) {
+  for (const [i, [x, y]] of cellsOf(game.piece).entries()) {
     block(c, x * cell, (y - y0) * cell, cell, color);
-    if (x === marked) dot(c, (x + .5) * cell, (y - y0 + .5) * cell);
+    if (!steering && pieceDots[i]) dot(c, (x + .5) * cell, (y - y0 + .5) * cell);
     if (steering) { c.strokeStyle = '#fff'; c.lineWidth = 2; c.strokeRect(x * cell + 1, (y - y0) * cell + 1, cell - 2, cell - 2); }   // landed, not locked
   }
   if (flash > 0) { c.fillStyle = `rgba(255,255,255,${flash * .22})`; c.fillRect(0, cell * 2, w, cell * 20); }
@@ -489,7 +492,7 @@ function drawPad() {
   }
   // Before a touch, pictures sit under the waiting piece; after it, under the thumb.
   const finger = aimTouch ? aimTouch.finger
-    : Math.min(...cellsOf(game.piece).map(p => p[0])) + anchorOf(game.width(game.piece.rot));
+    : Math.min(...cellsOf(game.piece).map(p => p[0])) + anchorOf(type, game.piece.rot).offset;
   if (steering) return say(['slide to move', 'swipe up to lock'], (padH - 46) / 2 - 4);
   if (rowsMode()) {
     // one row per orientation, pictured in both margins and faintly in the middle
@@ -500,25 +503,25 @@ function drawPad() {
       c.fillRect(0, i * bh + 1, padW, bh - 2);
       for (const x of [boardX / 2, (boardX + w + padW) / 2]) mini(c, type, look, x, mid, s, true);
       const high = Math.min(cell, (bh - 6) / heightOf(type, look));
-      onColumns(c, type, look, colFor(finger, game.width(look)), mid, high, on ? 1 : .4, finger);
+      onColumns(c, type, look, colFor(finger, type, look), mid, high, on ? 1 : .4, true);
     });
     return;
   }
   const high = Math.min(cell, (padH - 46) / 4);
-  onColumns(c, type, game.piece.rot, colFor(finger, game.width(game.piece.rot)), 7 + high * 2, high, aimTouch ? 1 : .7, finger);
+  onColumns(c, type, game.piece.rot, colFor(finger, type, game.piece.rot), 7 + high * 2, high, aimTouch ? 1 : .7, true);
   say(aimTouch ? ['lift or swipe up: drop', 'swipe down: slide or spin'] : ['hold a column', 'lift to drop'], padH - 30);
 }
 const heightOf = (type, rot) => { const ys = SHAPES[type][rot].map(p => p[1]); return Math.max(...ys) - Math.min(...ys) + 1; };
 // Draws a shape on the pad with its left edge in column `col`. Blocks are always exactly one
 // board column wide, so a picture never sits between columns; only their height may shrink.
-function onColumns(c, type, rot, col, mid, high, alpha, finger) {
+function onColumns(c, type, rot, col, mid, high, alpha, marked) {
   const cells = SHAPES[type][rot], left = Math.min(...cells.map(p => p[0])), up = Math.min(...cells.map(p => p[1]));
-  const top = mid - heightOf(type, rot) * high / 2;
-  for (const [px, py] of cells) {
+  const top = mid - heightOf(type, rot) * high / 2, { dotted } = anchorOf(type, rot);
+  for (const [i, [px, py]] of cells.entries()) {
     const at = col + px - left, x = boardX + at * cell, y = top + (py - up) * high;
     c.globalAlpha = alpha; c.fillStyle = COLORS[type];
     c.beginPath(); c.roundRect(x + 1, y + .75, cell - 2, high - 1.5, Math.min(4, high * .25)); c.fill();
-    if (at === finger) dot(c, x + cell / 2, y + high / 2, Math.min(high * .36, Math.max(3, cell * .17)));
+    if (marked && dotted[i]) dot(c, x + cell / 2, y + high / 2, Math.min(high * .36, Math.max(3, cell * .17)));
   }
   c.globalAlpha = 1;
 }
@@ -661,10 +664,18 @@ function undo() {
 // The pad's columns sit directly under the board's. Hold one, then lift or swipe up to drop
 // there, or swipe down to land the piece unlocked and keep sliding it with the same finger.
 const padX = e => e.clientX - padCv.getBoundingClientRect().left;
-// The column under the thumb always gets the same part of the piece: its left edge, or its
-// middle (the left of the two when the width is even), as chosen in the menu. Walls stop it.
-const anchorOf = width => opts.anchor === 'left' ? 0 : (width - 1) >> 1;
-const colFor = (finger, width) => Math.max(0, Math.min(W - width, finger - anchorOf(width)));
+// The column under the thumb always gets the same part of the piece: the left edge or the
+// middle (left of the two when even), of either the whole piece or just its lowest blocks.
+// Returns that part's offset from the piece's left edge, and which of its blocks get the dot.
+function anchorOf(type, rot) {
+  const cells = SHAPES[type][rot], left = Math.min(...cells.map(p => p[0])), floor = Math.max(...cells.map(p => p[1]));
+  const low = opts.anchorOn === 'low', part = cells.filter(p => !low || p[1] === floor).map(p => p[0]);
+  const from = Math.min(...part), to = Math.max(...part);
+  const col = opts.anchor === 'left' ? from : (from + to) >> 1;
+  return { offset: col - left, dotted: cells.map(p => p[0] === col && (!low || p[1] === floor)) };
+}
+// Walls stop the piece, so there the dot can end up beside the thumb's column.
+const colFor = (finger, type, rot) => Math.max(0, Math.min(W - game.width(rot), finger - anchorOf(type, rot).offset));
 // The position whose tile is at this point. Beside the tiles, the piece centres on the column.
 function tileAt(x, y) {
   const wide = game.width(game.piece.rot), rows = tileRows(wide), at = (x - boardX) / cell;
@@ -690,7 +701,7 @@ function setColumn(t, x, force) {
     if (finger !== t.finger && !force) beep(340, .015, .04);
     t.finger = finger;
   }
-  t.col = colFor(t.finger, game.width(game.piece.rot));
+  t.col = colFor(t.finger, game.piece.type, game.piece.rot);
   t.x = x;
 }
 function aimStart(e) {
@@ -869,7 +880,7 @@ for (const type of ['touchstart', 'touchmove', 'touchend'])
   $('app').addEventListener(type, e => e.preventDefault(), { passive: false });
 for (const type of ['gesturestart', 'dblclick', 'contextmenu']) document.addEventListener(type, e => e.preventDefault());
 
-const SETTINGS = [['schemeSeg', 'scheme'], ['padSeg', 'pad'], ['anchorSeg', 'anchor'], ['sensSeg', 'sens'], ['soundSeg', 'sound']];
+const SETTINGS = [['schemeSeg', 'scheme'], ['padSeg', 'pad'], ['anchorSeg', 'anchor'], ['anchorOnSeg', 'anchorOn'], ['sensSeg', 'sens'], ['soundSeg', 'sound']];
 function syncOpts() {
   for (const [id, key] of SETTINGS)
     for (const b of $(id).children) b.setAttribute('aria-pressed', b.dataset.v === opts[key]);

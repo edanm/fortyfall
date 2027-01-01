@@ -13,7 +13,8 @@ goes. The bottom pad has three layouts (a setting):
   columns it fills. Narrow pieces use two alternating
   rows, wider ones a staircase, so tiles never overlap. Tap one to drop there, or slide sideways first to adjust.
 - **Columns**: hold a column, slide, lift or swipe up to drop. The ● block is the one that
-  goes in your thumb's column: the piece's middle or its left edge (a setting).
+  goes in your thumb's column: the middle or left edge, of either the
+  whole piece or just its lowest blocks (settings).
 - **Shape rows**: like Columns, with one row of the pad per orientation.
 
 In all three:

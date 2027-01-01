@@ -10,7 +10,8 @@ A 40-line falling-block sprint made for iPhone, in a single HTML file.
 goes. The bottom pad has three layouts (a setting):
 
 - **Positions** (default): every position the piece can take is its own tile, under the
-  columns it fills, in order left to right across two rows. Tap one to drop there, or slide sideways first to adjust.
+  columns it fills. Narrow pieces use two alternating
+  rows, wider ones a staircase, so tiles never overlap. Tap one to drop there, or slide sideways first to adjust.
 - **Columns**: hold a column, slide, lift or swipe up to drop. The ● block is the one that
   goes in your thumb's column: the piece's middle or its left edge (a setting).
 - **Shape rows**: like Columns, with one row of the pad per orientation.

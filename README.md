@@ -14,7 +14,8 @@ goes. The bottom pad has three layouts (a setting):
   rows, wider ones a staircase, so tiles never overlap. Tap one to drop there, or slide sideways first to adjust.
 - **Columns**: hold a column, slide, lift or swipe up to drop. The ● block is the one that
   goes in your thumb's column: the middle or left edge, of either the
-  whole piece or just its lowest blocks (settings).
+  whole piece or just its lowest blocks (settings). Tap areas can also sit on the
+  lines between columns, where the ● goes on the line you touch.
 - **Shape rows**: like Columns, with one row of the pad per orientation.
 
 In all three:

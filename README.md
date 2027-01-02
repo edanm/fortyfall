@@ -6,10 +6,11 @@ A 40-line falling-block sprint made for iPhone, in a single HTML file.
 
 ## Controls
 
-**Aim & drop** (default): turn with the buttons beside the pad, then tap where the piece
-goes. The bottom pad has three layouts (a setting):
+**Aim & drop** (default): turn the piece, then tap where the piece
+goes. You can tap in four ways (a setting):
 
-- **Positions** (default): every position the piece can take is its own tile, under the
+- **Board** (default): hold a column on the board itself. The piece hovers over it; lift to drop.
+- **Positions**: every position the piece can take is its own tile, under the
   columns it fills. Narrow pieces use two alternating
   rows, wider ones a staircase, so tiles never overlap. Tap one to drop there, or slide sideways first to adjust.
 - **Columns**: hold a column, slide, lift or swipe up to drop. The ● block is the one that
@@ -18,13 +19,16 @@ goes. The bottom pad has three layouts (a setting):
   lines between columns, where the ● goes on the line you touch.
 - **Shape rows**: like Columns, with one row of the pad per orientation.
 
-In all three:
+In all of them:
 
-- Tapping the field also turns: right half clockwise, left half counter-clockwise.
+- Except in Board, tapping the field also turns: right half clockwise, left half counter-clockwise.
 - For tucks and spins, swipe down. The piece lands without locking: keep sliding your
   finger to move it, turn it with the side buttons, then swipe up or tap Lock.
 - A second thumb touching the pad drops the first piece. Pieces don't fall on their own
   in this mode.
+
+The **wide** layout puts everything but the board in one bar at the top, with Undo and
+Restart in the menu. **Side panels** keeps them beside a narrower board.
 
 **Drag & flick**: drag to move, tap to rotate, flick down to drop, flick up to hold.
 Pieces fall and lock as usual.

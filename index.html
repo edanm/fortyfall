@@ -26,7 +26,7 @@
   #left { text-align: right; }
   #right { align-items: flex-start; gap: 14px; }
   #right button { align-self: stretch; }
-  #undoBtn { margin-top: auto; height: 62px; }
+  #undoBtn { margin-top: -6px; }
   #undoBtn:disabled { opacity: .35; }
   .stat small { display: block; color: var(--dim); font-size: 11px; letter-spacing: .08em; }
   .stat b { font-variant-numeric: tabular-nums; font-size: 17px; }
@@ -54,22 +54,25 @@
   #app.onboard #padWrap { height: 64px; margin-bottom: 4px; }
   #app.onboard #pad { visibility: hidden; }
   #app.onboard .turn { font-size: 28px; }
-  #app.onboard .turn small { display: inline; margin-left: 8px; vertical-align: middle; }
-  #app.onboard #steer { top: 6px; height: auto; }
+  #app.onboard .turn { display: flex; align-items: center; justify-content: center; gap: 8px; }
+  #app.onboard #rotR { flex-direction: row-reverse; }
+  #app.onboard .turn small { margin: 0; }
+  #app.onboard #steer { top: 6px; height: auto; grid-template-columns: 1fr 1fr; }
   /* wide: one slim bar on top, the board takes the rest */
-  #app.wide #stage { grid-template-columns: 48px 50px minmax(0, 1fr) 62px; grid-template-rows: 26px 26px minmax(0, 1fr); gap: 0 8px; }
+  #app.wide #stage { grid-template-columns: 48px 54px minmax(0, 1fr) 54px 48px; grid-template-rows: 26px 26px minmax(0, 1fr); gap: 0 8px; }
   #app.wide .side { display: contents; }
-  #app.wide .stat, #app.wide #restartBtn, #app.wide #undoBtn { display: none; }
+  #app.wide .stat, #app.wide #restartBtn { display: none; }
+  #app.wide #undoBtn { grid-area: 1 / 5 / 3 / 6; min-height: 0; margin: 0; font-size: 13px; }
   #app.wide #menuBtn { grid-area: 1 / 1 / 3 / 2; min-height: 0; font-size: 13px; }
   #app.wide #holdBtn { grid-area: 1 / 2 / 3 / 3; height: auto; margin: 0; }
   #app.wide #next { grid-area: 1 / 3 / 3 / 4; }
-  #app.wide #statLeft { display: block; grid-area: 1 / 4; margin: 0; text-align: right; }
-  #app.wide #statTime { display: block; grid-area: 2 / 4; margin: 0; text-align: right; }
+  #app.wide #statLeft { display: block; grid-area: 1 / 4; margin: 0; text-align: center; }
+  #app.wide #statTime { display: block; grid-area: 2 / 4; margin: 0; text-align: center; }
   #app.wide .stat small { display: none; }
   #app.wide #remain { font-size: 27px; line-height: 26px; }
-  #app.wide #time { font-size: 15px; }
-  #app.wide #boardWrap { grid-area: 3 / 1 / 4 / 5; justify-content: center; min-height: 0; }
-  #menuRun { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+  #app.wide #time { font-size: 14px; }
+  #app.wide #boardWrap { grid-area: 3 / 1 / 4 / 6; justify-content: center; min-height: 0; }
+  #menuRun { display: grid; }
   .overlay { position: fixed; inset: 0; z-index: 5; background: rgb(14 16 28 / .98); overflow-y: auto; touch-action: pan-y;
     padding: max(18px, env(safe-area-inset-top)) 18px max(24px, env(safe-area-inset-bottom)); }
   .sheet { max-width: 420px; margin: 0 auto; display: flex; flex-direction: column; gap: 12px; }
@@ -109,8 +112,8 @@
     <div id="boardWrap"><canvas id="board"></canvas></div>
     <div class="side" id="right">
       <button id="restartBtn">Restart</button>
-      <canvas id="next"></canvas>
       <button id="undoBtn">Undo</button>
+      <canvas id="next"></canvas>
     </div>
   </div>
   <div id="padWrap">
@@ -131,7 +134,7 @@
     <h1>Forty<em>fall</em></h1>
     <p class="note">Clear 40 lines as fast as you can. Built for thumbs.</p>
     <button class="big" id="playBtn">Play</button>
-    <div id="menuRun" hidden><button class="plain" id="menuUndoBtn">Undo last move</button><button class="plain" id="menuRestartBtn">Restart</button></div>
+    <div id="menuRun" hidden><button class="plain" id="menuRestartBtn">Restart</button></div>
     <h2>Controls</h2>
     <div class="seg" id="schemeSeg">
       <button data-v="aim">Aim &amp; drop</button>
@@ -140,7 +143,6 @@
     <ul id="helpAim">
       <li id="helpButtons"><b>Turn</b> with the buttons at the bottom.</li>
       <li id="helpRows"><b>Pick the shape</b> by touching its row on the pad.</li>
-      <li id="helpPositions"><b>Tap where you want the piece.</b> The pad shows every position it can take, right under the columns it will fill. <b>Lift</b> to drop; slide sideways first to adjust.</li>
       <li id="helpColumns"><b id="helpWhere"></b> and slide to adjust. <b>Lift</b> or <b>swipe up</b> to drop. <span id="helpDot"></span></li>
       <li id="helpField"><b>Tap the field</b> to turn too: right half clockwise, left half the other way.</li>
       <li><b>Swipe down</b> for tucks and spins. The piece lands without locking: keep sliding your finger to move it, turn it with the side buttons, then <b>swipe up</b> or tap <b>Lock</b>.</li>
@@ -151,7 +153,7 @@
     </ul>
     <div id="padBox">
       <h2 style="margin-bottom:6px">Tap on</h2>
-      <div class="seg" id="padSeg"><button data-v="board">Board</button><button data-v="positions">Positions</button><button data-v="columns">Columns</button><button data-v="rows">Rows</button></div>
+      <div class="seg" id="padSeg"><button data-v="board">Board</button><button data-v="columns">Columns</button><button data-v="rows">Rows</button></div>
     </div>
     <div id="anchorBox">
       <h2 style="margin-bottom:6px">Tap areas</h2>
@@ -169,7 +171,7 @@
     <div class="seg" id="layoutSeg"><button data-v="wide">Wide board</button><button data-v="side">Side panels</button></div>
     <h2>Sound</h2>
     <div class="seg" id="soundSeg"><button data-v="on">On</button><button data-v="off">Off</button></div>
-    <p class="note">Tip: in Safari use Share → Add to Home Screen to play full screen.<br>Keyboard: ← → move · ↓ soft drop · Space drop · ↑/X, Z, A rotate · C hold · U undo · R restart<br>Version 17</p>
+    <p class="note">Tip: in Safari use Share → Add to Home Screen to play full screen.<br>Keyboard: ← → move · ↓ soft drop · Space drop · ↑/X, Z, A rotate · C hold · U undo · R restart<br>Version 18</p>
   </div>
 </div>
 
@@ -343,7 +345,7 @@ if (typeof module !== 'undefined') module.exports = Engine;
 const { Game, SHAPES, LOOKS, W, TOP, GOAL, cellsOf } = Engine;
 const $ = id => document.getElementById(id);
 const COLORS = { I: '#ff7a68', O: '#a78bfa', T: '#a8d65c', S: '#f4c14e', Z: '#5cc8f2', J: '#f27eb5', L: '#3fd0ac' };
-const FIELD = 20;
+const FIELD = 20, MIN_ROWS = 16;   // rows in the field, and the fewest the wide layout may show
 const GRAVITY = 1000, LOCK_DELAY = 500, MAX_RESETS = 15;   // drag and keyboard play only
 
 const store = {
@@ -353,6 +355,7 @@ const store = {
 const opts = Object.assign({ scheme: 'aim', sens: '26', sound: 'on', pad: 'board', layout: 'wide', anchor: 'middle', anchorOn: 'whole', zones: 'columns' }, store.get('opts', {}));
 // settings saved before the wide layout existed: show it once, keep everything else
 if (store.get('opts', { layout: 1 }).layout === undefined) { opts.pad = 'board'; opts.layout = 'wide'; store.set('opts', opts); }
+if (!['board', 'columns', 'rows'].includes(opts.pad)) opts.pad = 'board';    // a mode that was removed
 
 let game = new Game(), state = 'menu';   // menu | ready | play | paused | done
 let doneMs = 0, startAt = 0, pausedAt = 0, readyAt = 0, splits = [];
@@ -387,8 +390,8 @@ const rowsMode = () => opts.scheme === 'aim' && opts.pad === 'rows';
 const boardMode = () => opts.scheme === 'aim' && opts.pad === 'board';     // tap the board, no pad
 const wide = () => opts.layout === 'wide';
 const linesMode = () => opts.zones === 'lines';     // tap areas sit on the lines between columns
-const tilesMode = () => opts.scheme === 'aim' && opts.pad === 'positions';
-let cell = 20, cellH = 20, topRows = 2;     // a wide board stretches its blocks a little; topRows: rows shown above the field
+
+let cell = 20, topRows = 2, fieldRows = 20;     // rows shown above the field, and how many of its own
 let padW = 300, padH = 200, boardX = 0;   // boardX: where column 0 starts on the pad
 
 function size(cv, w, h) {
@@ -399,13 +402,15 @@ function size(cv, w, h) {
 }
 function layout() {
   const stage = $('stage').getBoundingClientRect();
-  // In the wide layout the waiting piece hovers inside the field, which saves the rows above it.
-  topRows = wide() && opts.scheme === 'aim' ? 0 : 2;
-  const rows = FIELD + topRows, high = (stage.height - (wide() ? 58 : 0)) / rows, across = (stage.width - (wide() ? 0 : 128)) / W;
-  cellH = Math.max(8, Math.floor(Math.min(high, across)));
-  cell = wide() ? Math.floor(Math.min(across, cellH * 1.3)) : cellH;
-  size(boardCv, cell * W, cellH * rows);
-  if (wide()) size(nextCv, stage.width - 48 - 50 - 62 - 24, 52);
+  // Wide: the waiting piece hovers inside the field, so no rows are needed above it, and up to
+  // four of the top rows are left out to make the blocks bigger (drawBoard follows the stack).
+  const hover = wide() && opts.scheme === 'aim';
+  topRows = hover ? 0 : 2;
+  const high = stage.height - (wide() ? 58 : 0), across = (stage.width - (wide() ? 0 : 128)) / W;
+  cell = Math.max(8, Math.floor(Math.min(across, high / (hover ? MIN_ROWS : FIELD + topRows))));
+  fieldRows = hover ? Math.min(FIELD, Math.floor(high / cell)) : FIELD;
+  size(boardCv, cell * W, cell * (fieldRows + topRows));
+  if (wide()) size(nextCv, stage.width - 2 * (48 + 54) - 32, 52);
   else size(nextCv, 56, Math.min(230, Math.max(80, stage.height - 138)));
   padCv.style.width = padCv.style.height = '100%';
   const r = padCv.getBoundingClientRect();
@@ -414,10 +419,10 @@ function layout() {
   showTurns();
   drawAll();
 }
-function block(c, x, y, s, color, alpha = 1, h = s) {
+function block(c, x, y, s, color, alpha = 1) {
   c.globalAlpha = alpha; c.fillStyle = color;
-  c.beginPath(); c.roundRect(x + .75, y + .75, s - 1.5, h - 1.5, h * .22); c.fill();
-  c.fillStyle = 'rgba(255,255,255,.28)'; c.fillRect(x + s * .22, y + h * .14, s * .56, h * .1);
+  c.beginPath(); c.roundRect(x + .75, y + .75, s - 1.5, s - 1.5, s * .22); c.fill();
+  c.fillStyle = 'rgba(255,255,255,.28)'; c.fillRect(x + s * .22, y + s * .14, s * .56, s * .1);
   c.globalAlpha = 1;
 }
 // Draw a shape centred on (cx, cy).
@@ -441,38 +446,51 @@ function ghostOf() {
 }
 // Column shading and lines, shared by board and pad so that they read as one grid.
 function columns(c, x0, top, height) {
-  for (let x = 0; x < W; x++) if (x % 2) { c.fillStyle = 'rgba(255,255,255,.035)'; c.fillRect(x0 + x * cell, top, cell, height); }
+  for (let x = 0; x < W; x++) if (Math.min(x, W - 1 - x) % 2) { c.fillStyle = 'rgba(255,255,255,.035)'; c.fillRect(x0 + x * cell, top, cell, height); }
   c.fillStyle = 'rgba(255,255,255,.11)';
-  for (let x = 0; x <= W; x++) c.fillRect(x0 + x * cell - .5, top, 1, height);
+  for (let x = 0; x <= W; x++) c.fillRect(x0 + x * cell - x / W, top, 1, height);
 }
 // The touched line, when tap areas are between columns.
 function thumbLine(c, x0, top, height) {
   if (!linesMode() || aimTouch?.finger === undefined) return;
   c.fillStyle = '#fff'; c.fillRect(x0 + aimTouch.finger * cell - 1, top, 2, height);
 }
+// How many rows the view has moved up, when not all fit: enough to keep the top of the stack
+// clear of the waiting piece, but never so far that the landing spot is out of sight.
+function scrolled(ghost) {
+  const hidden = FIELD - fieldRows;
+  if (!hidden) return 0;
+  const first = game.grid.findIndex(row => row.some(Boolean)), stack = first < 0 ? 0 : TOP + FIELD - first;
+  const target = ghost || (steering ? game.piece : null);
+  const below = target ? TOP + FIELD - 1 - Math.max(...cellsOf(target).map(p => p[1])) : FIELD;
+  return Math.max(0, Math.min(hidden, stack + 5 - fieldRows, below));
+}
 function drawBoard() {
-  const c = boardCv.getContext('2d'), w = cell * W, h = cellH * (FIELD + topRows), y0 = TOP - topRows, top = topRows * cellH, tall = FIELD * cellH;
+  const c = boardCv.getContext('2d'), w = cell * W, h = cell * (fieldRows + topRows), top = topRows * cell, tall = fieldRows * cell;
   c.clearRect(0, 0, w, h);
   c.fillStyle = '#0c0e18'; c.fillRect(0, top, w, tall);
   columns(c, 0, top, tall);
   c.fillStyle = 'rgba(255,255,255,.04)';
-  for (let y = 1; y < FIELD; y++) c.fillRect(0, top + y * cellH, w, 1);
+  for (let y = 1; y < fieldRows; y++) c.fillRect(0, top + y * cell, w, 1);
   if (state === 'ready') {
     c.fillStyle = '#ffd166'; c.textAlign = 'center'; c.font = '800 34px ui-rounded, system-ui';
     c.fillText('Ready', w / 2, h * .42);
     return;
   }
+  const ghost = game.over || game.won ? null : ghostOf(), scroll = scrolled(ghost);
+  const y0 = TOP - topRows + FIELD - fieldRows - scroll;       // the grid row drawn at the top
   // the finish line: everything under it disappears by the end
   const left = GOAL - game.lines;
-  if (left > 0 && left <= 20) { c.fillStyle = '#ffd166'; c.fillRect(0, h - left * cellH - 1, w, 2); }
-  for (let y = y0; y < y0 + FIELD + topRows; y++) for (let x = 0; x < W; x++)
-    if (game.grid[y][x]) block(c, x * cell, (y - y0) * cellH, cell, COLORS[game.grid[y][x]], 1, cellH);
+  const line = (TOP + FIELD - left - y0) * cell;
+  if (left > 0 && left <= FIELD && line >= top) { c.fillStyle = '#ffd166'; c.fillRect(0, line - 1, w, 2); }
+  for (let y = y0; y < y0 + fieldRows + topRows; y++) for (let x = 0; x < W; x++)
+    if (game.grid[y][x]) block(c, x * cell, (y - y0) * cell, cell, COLORS[game.grid[y][x]]);
   if (game.over || game.won) return;
-  const ghost = ghostOf(), color = COLORS[game.piece.type];
+  const color = COLORS[game.piece.type];
   // the waiting piece and its preview both carry the dot, so you know what your thumb controls
   const drawDots = p => {
-    if (opts.scheme !== 'aim' || tilesMode()) return;
-    for (const [x, y] of anchorOf(p.type, p.rot).dots) dot(c, (p.x + x) * cell, (p.y + y - y0) * cellH);
+    if (opts.scheme !== 'aim') return;
+    for (const [x, y] of anchorOf(p.type, p.rot).dots) dot(c, (p.x + x) * cell, (p.y + y - y0) * cell);
   };
   if (ghost) {
     const aiming = !!aimTouch;
@@ -482,8 +500,8 @@ function drawBoard() {
       c.globalAlpha = 1;
     }
     for (const [x, y] of cellsOf(ghost)) {
-      block(c, x * cell, (y - y0) * cellH, cell, color, aiming ? .55 : .22, cellH);
-      if (aiming) { c.strokeStyle = '#fff'; c.lineWidth = 1.5; c.strokeRect(x * cell + 1.5, (y - y0) * cellH + 1.5, cell - 3, cellH - 3); }
+      block(c, x * cell, (y - y0) * cell, cell, color, aiming ? .55 : .22);
+      if (aiming) { c.strokeStyle = '#fff'; c.lineWidth = 1.5; c.strokeRect(x * cell + 1.5, (y - y0) * cell + 1.5, cell - 3, cell - 3); }
     }
     if (aiming) { thumbLine(c, 0, top, tall); drawDots(ghost); }
   }
@@ -492,22 +510,27 @@ function drawBoard() {
   if (!topRows && !steering) {
     shown = { ...(aimTouch && ghost || game.piece) };
     const up = Math.min(...SHAPES[shown.type][shown.rot].map(p => p[1]));
-    shown.y = aimTouch ? TOP - up : Math.max(shown.y, TOP - up);
+    shown.y = aimTouch ? y0 - up : Math.max(shown.y, y0 - up);
   }
   for (const [x, y] of cellsOf(shown)) {
-    block(c, x * cell, (y - y0) * cellH, cell, color, 1, cellH);
-    if (steering) { c.strokeStyle = '#fff'; c.lineWidth = 2; c.strokeRect(x * cell + 1, (y - y0) * cellH + 1, cell - 2, cellH - 2); }   // landed, not locked
+    block(c, x * cell, (y - y0) * cell, cell, color);
+    if (steering) { c.strokeStyle = '#fff'; c.lineWidth = 2; c.strokeRect(x * cell + 1, (y - y0) * cell + 1, cell - 2, cell - 2); }   // landed, not locked
   }
   if (!steering) drawDots(shown);
+  if (scroll) {
+    c.fillStyle = 'rgba(12,14,24,.8)'; c.fillRect(0, h - 18, w, 18);
+    c.fillStyle = '#ffd166'; c.textAlign = 'center'; c.font = '700 12px ui-rounded, system-ui';
+    c.fillText(`▼ ${scroll} more row${scroll > 1 ? 's' : ''} below`, w / 2, h - 5);
+  }
   if (flash > 0) { c.fillStyle = `rgba(255,255,255,${flash * .22})`; c.fillRect(0, top, w, tall); }
 }
 function drawSides() {
   const c = nextCv.getContext('2d'), h = parseFloat(nextCv.style.height), w = parseFloat(nextCv.style.width);
   c.clearRect(0, 0, w, h);
   if (state !== 'ready') {
-    const count = Math.max(1, Math.min(5, Math.floor(wide() ? (w - 8) / 40 : h / 44)));
+    const count = Math.max(1, Math.min(5, Math.floor(wide() ? w / 34 : h / 44)));
     for (let i = 0; i < count; i++)
-      if (wide()) mini(c, game.queue[i], 0, i ? 28 + i * 40 : 24, h / 2, i ? 8.5 : 11);
+      if (wide()) mini(c, game.queue[i], 0, w / 2 + (i - (count - 1) / 2) * 34, h / 2, 7.5);
       else mini(c, game.queue[i], 0, 28, 24 + i * 44, i ? 11 : 13);
   }
   size(holdCv, 48, 42);
@@ -532,7 +555,6 @@ function drawPad() {
   }
   if (state === 'ready' || game.over || game.won) return;
   const type = game.piece.type, color = COLORS[type];
-  if (tilesMode() && !steering) return drawTiles(c, type, color);
   const target = aimTouch ? ghostOf() : steering ? game.piece : null;
   if (target) {
     c.fillStyle = color; c.globalAlpha = .28;
@@ -583,27 +605,6 @@ function onColumns(c, type, rot, col, mid, high, alpha, marked) {
     dot(c, boardX + (col + x - left) * cell, top + (y - up) * high, Math.min(high * .36, Math.max(3, cell * .17)));
   c.globalAlpha = 1;
 }
-// Every position the piece can take, each tile covering exactly the columns it would fill.
-// Narrow pieces alternate between two rows. Wider ones would overlap there, so they go down
-// a staircase: one step down is always one column to the right.
-const tileRows = wide => wide <= 2 ? wide : W - wide + 1;
-function drawTiles(c, type, color) {
-  const rot = game.piece.rot, wide = game.width(rot), rows = tileRows(wide), lane = padH / rows;
-  const high = Math.min(cell, (lane - 5) / heightOf(type, rot));
-  if (aimTouch) {
-    c.fillStyle = color; c.globalAlpha = .25;
-    c.fillRect(boardX + aimTouch.col * cell, 0, wide * cell, padH);
-    c.globalAlpha = 1;
-  }
-  for (let col = 0; col <= W - wide; col++) {
-    const y = (col % rows) * lane, on = aimTouch?.col === col;
-    const dim = rows <= 2 && Math.floor(col / rows) % 2 === 1;    // tells side-by-side neighbours apart
-    c.beginPath(); c.roundRect(boardX + col * cell + .5, y + 1, wide * cell - 1, lane - 2, 5);
-    c.fillStyle = on ? '#6a7199' : dim ? '#12152a' : '#2a3050'; c.fill();      // solid, so nothing shows through
-    c.strokeStyle = on ? '#fff' : '#3a4060'; c.lineWidth = on ? 2 : 1; c.stroke();
-    onColumns(c, type, rot, col, y + lane / 2, high, on ? 1 : dim ? .5 : .95);
-  }
-}
 function drawAll() { drawBoard(); drawSides(); drawPad(); }
 
 const fmt = ms => {
@@ -635,7 +636,7 @@ function openMenu() {
   else if (state === 'ready') state = 'menu';
   aimTouch = slideTouch = dragTouch = null;
   $('playBtn').textContent = state === 'paused' ? 'Resume' : 'Play';
-  $('menuRun').hidden = state !== 'paused'; $('menuUndoBtn').disabled = !game.history.length;
+  $('menuRun').hidden = state !== 'paused';
   $('done').hidden = true; $('menu').hidden = false;
   if (state === 'done') state = 'menu';
 }
@@ -737,24 +738,7 @@ function anchorOf(type, rot) {
 }
 // Walls stop the piece, so there the dot can end up beside the thumb.
 const colFor = (finger, type, rot) => Math.max(0, Math.min(W - game.width(rot), finger - anchorOf(type, rot).offset));
-// The position whose tile is at this point. Beside the tiles, the piece centres on the column.
-function tileAt(x, y) {
-  const wide = game.width(game.piece.rot), rows = tileRows(wide), at = (x - boardX) / cell;
-  const row = Math.max(0, Math.min(rows - 1, Math.floor(y / (padH / rows))));
-  for (let col = row; col <= W - wide; col += rows) if (at >= col && at < col + wide) return col;
-  return Math.max(0, Math.min(W - wide, Math.round(at - wide / 2)));
-}
 function setColumn(t, x, force) {
-  if (tilesMode()) {    // the touched tile, then one column for each column the thumb slides
-    const wide = game.width(game.piece.rot), want = t.centre + (x - t.x0) / cell - wide / 2;
-    if (force || Math.abs(want - t.col) > .62) {
-      const col = Math.max(0, Math.min(W - wide, Math.round(want)));
-      if (col !== t.col && !force) beep(340, .015, .04);
-      t.col = col;
-    }
-    t.x = x;
-    return;
-  }
   const at = (x - boardX) / cell + (linesMode() ? .5 : 0);
   // a little stickiness so a thumb resting on a column line does not flicker
   if (t.finger === undefined || at < t.finger - .12 || at > t.finger + 1.12) {
@@ -776,7 +760,6 @@ function aimStart(e) {
     game.turnTo(looks[row]);
   }
   aimTouch = { id: e.pointerId, x, col: 0 };
-  if (tilesMode()) { aimTouch.x0 = x; aimTouch.centre = tileAt(x, e.clientY - r.top) + game.width(game.piece.rot) / 2; }
   setColumn(aimTouch, x, true);
   aimTouch.from = { x, y: e.clientY, col: aimTouch.col };
   beep(420, .02, .05);
@@ -938,7 +921,7 @@ press($('rotR'), () => rotate(1));
 press($('restartBtn'), start);
 press($('undoBtn'), undo);
 $('doneUndoBtn').addEventListener('click', undo);
-$('menuUndoBtn').addEventListener('click', () => { play(); undo(); });
+
 $('menuRestartBtn').addEventListener('click', start);
 press($('menuBtn'), openMenu);
 $('playBtn').addEventListener('click', play);
@@ -958,11 +941,11 @@ function syncOpts() {
   $('padBox').hidden = opts.scheme !== 'aim';
   $('helpWhere').textContent = (linesMode() ? 'Hold a line between columns' : 'Hold a column') + (boardMode() ? ' on the board' : ' under the board');
   $('helpDot').textContent = linesMode() ? 'The ● on the piece goes on the line you touch.' : "The ● block is the one that goes in your thumb's column.";
-  $('anchorBox').hidden = opts.scheme !== 'aim' || tilesMode();
-  $('helpPositions').hidden = !tilesMode(); $('helpColumns').hidden = tilesMode();
+  $('anchorBox').hidden = opts.scheme !== 'aim';
+
   $('helpRows').hidden = !rowsMode(); $('helpButtons').hidden = rowsMode() || (wide() && !boardMode()); $('helpField').hidden = boardMode();
   $('app').classList.toggle('onboard', boardMode()); $('app').classList.toggle('wide', wide());
-  $('app').classList.toggle('tall', rowsMode() || tilesMode());
+  $('app').classList.toggle('tall', rowsMode());
   showTurns();
 }
 for (const [id, key] of SETTINGS)
